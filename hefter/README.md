@@ -16,6 +16,6 @@ Nettapp for iPad og iPhone der aktivitetsheftene løses digitalt: Tallreisen, Su
 - `sw.js` gjør at appen virker uten nett. **Øk `V` ved hver endring**, ellers får enhetene ikke den nye utgaven.
 - Nye sider legges sist i et hefte: framdriften lagres på sidenummer.
 - `verktoy/gen_puzzles.py` gjenskaper sudoku, mattenøtter og kryssord med samme frø som i papirheftene.
-- `verktoy/make_art.py` henter bildene ut av PDF-heftene. `verktoy/check.js` regner over fasiten, `verktoy/test.py` løser alle oppgavene på skjermen.
+- `verktoy/make_art.py` henter bildene ut av PDF-heftene. `verktoy/check.js` regner over fasiten, `verktoy/test.py` løser alle oppgavene på skjermen, og `verktoy/layout.py` finner elementer som ligger oppå hverandre. Kjør alle tre før push.
 
 Skriftene Lilita One, Andika og Baloo 2 er lisensiert under SIL Open Font License 1.1.

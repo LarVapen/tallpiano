@@ -168,7 +168,7 @@ const re=(n,a,b)=>[A[n][0],A[n][1].split(a).join(b)];
 A.bsirkel=re('sirkel','#ff6f5e','#46beea');A.gfirkant=re('firkant','#46beea','#4fbc67');A.gtrekant=re('trekant','#ffc02e','#4fbc67');A.lstjerne=re('stjerne','#ffc02e','#8c7be6');A.rektangel=['-22 -22 44 44','<rect x="-19" y="-11" width="38" height="22" rx="1.5" fill="#8c7be6" stroke="#2c2c46" stroke-width="2"/>'];
 Object.assign(W,{sirkel:'SIRKEL',firkant:'FIRKANT',trekant:'TREKANT',rektangel:'REKTANGEL'});
 const siz=(n,s)=>`<span class="siz" style="--z:${s}">${pic(n)}</span>`;
-const prow=l=>`<div class="pat">${l.map(n=>pic(n)).join('')}<b class="sp">?</b></div>`;
+const prow=l=>`<div class="pat">${l.map(n=>pic(n)).join('')}<b class="sporsmal">?</b></div>`;
 const cnt=(n,k,o)=>P(objs(n,k,1),o.map(String),o.indexOf(k));
 const bsp=n=>[`${pic(n)}<span>${W[n]}</span>`,W[n].toLowerCase()];
 const scene='<svg class="scene" viewBox="0 0 300 190"><rect width="300" height="190" rx="14" fill="#def3e2"/><g fill="#fff" stroke="#2c2c46" stroke-width="3" stroke-linejoin="round"><circle cx="42" cy="40" r="22"/><rect x="92" y="84" width="84" height="84"/><path d="M84 84L134 30L184 84z"/><rect x="119" y="110" width="30" height="30"/><path d="M222 100L194 168H250z"/><path d="M266 112L242 168H290z"/><circle cx="232" cy="48" r="20"/></g></svg>';

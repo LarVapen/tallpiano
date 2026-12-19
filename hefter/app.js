@@ -117,12 +117,12 @@ function kladd(btn){const st=$('.stage'),old=$('.kladd',st);if(old){old.remove()
  const bar=el('<div class="klbar"><button class="btn alt sm">VISK UT</button></div>');$('button',bar).onclick=()=>x.clearRect(0,0,w,h);st.append(cv,bar)}
 
 /* ---------- tastatur ---------- */
-const ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ';
+const ABC='QWERTYUIOPÅASDFGHJKLØÆZXCVBNM'; /* norsk qwerty: 11 + 11 + 7 taster og slett */
 function keys(c,kind,fn,extra){const low=kind==='abc2';let h='';
  if(kind==='num')h=[1,2,3,4,5].map(n=>`<button data-v="${n}">${n}</button>`).join('')+`<button class="del" data-v="del" aria-label="Slett">${I.del}</button>`+[6,7,8,9].map(n=>`<button data-v="${n}">${n}</button>`).join('')+`<button class="n0" data-v="0">0</button><button class="go" data-v="go" aria-label="Sjekk svaret">${I.go}</button>`;
  else if(kind==='abc'||low)h=[...ABC].map(l=>`<button data-v="${low?l.toLowerCase():l}">${low?l.toLowerCase():l}</button>`).join('')+`<button class="del" data-v="del" aria-label="Slett">${I.del}</button>`;
  else if(kind==='shape')h=['sirkel','firkant','trekant','stjerne','hjerte'].map(s=>`<button data-v="${s}" aria-label="${s}">${pic(s)}</button>`).join('')+`<button class="del" data-v="del" aria-label="Slett">${I.del}</button>`;
- const k=el(`<div class="keys k-${kind}">${h}</div>`);c.pad.append(k);k.onclick=e=>{const t=e.target.closest('button');if(t){fn(t.dataset.v);if(t.dataset.v!=='go')snd('tap')}};
+ const k=el(`<div class="keys k-${kind}">${h}</div>`);c.pad.append(k);if(kind==='abc'||low)c.root.classList.add('abc');k.onclick=e=>{const t=e.target.closest('button');if(t){fn(t.dataset.v);if(t.dataset.v!=='go')snd('tap')}};
  on(document,'keydown',e=>{if(e.metaKey||e.ctrlKey||e.target.matches('input'))return;let v=e.key;if(v==='Backspace')v='del';else if(v==='Enter')v='go';else if(kind==='abc')v=v.toUpperCase();else if(low)v=v.toLowerCase();if(v==='go'||v==='del'||$(`[data-v="${CSS.escape(v)}"]`,k)){e.preventDefault();fn(v)}});return k}
 
 /* ---------- oppgavetyper ---------- */
@@ -297,5 +297,5 @@ function route(){const [,a,b]=location.hash.split('/');app.onchange=null;if(!kid
 addEventListener('hashchange',route);document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
 window.__T={play,BOOKS,S,route};
 route();
-if('serviceWorker'in navigator&&/^https/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&/^https/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;const go=()=>{if(!location.hash.split('/')[1]&&!over.firstChild){removeEventListener('hashchange',go);location.reload()}};addEventListener('hashchange',go);go()});navigator.serviceWorker.register('sw.js').catch(()=>{})}
 })();
