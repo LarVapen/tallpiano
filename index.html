@@ -59,7 +59,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 
 .kbwrap{padding:8px max(3vw,14px) 10px;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent);background:var(--bg)}
 .kbwrap.hide{display:none}
-#kb{display:block;width:100%;height:auto;max-height:22vh;touch-action:manipulation}
+#kb{display:block;width:100%;height:auto;max-height:22vh;touch-action:none;-webkit-touch-callout:none}
 #kb text{font-family:"Baloo 2",Nunito,sans-serif;pointer-events:none}
 #kb .w{fill:#fff;stroke:#222;stroke-width:1.5}
 #kb .k.press .w{fill:#d6d6dc}#kb .k.press .b{fill:#444}
@@ -180,6 +180,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
   <label><input type="checkbox" id="kbHint" checked> Vis tangenten som skal spilles på nivå 1 og 2</label>
   <label>Følsomhet for mikrofonen: lav <input type="range" id="sens" min="1" max="5" step="1" style="width:160px"> høy</label>
  </div>
+<p class="hint">Pianolyden er Salamander Grand Piano av Alexander Holm (CC BY 3.0).</p>
 </div></div>
 
 <div class="over" id="fin"><div class="panel done-box">
@@ -404,19 +405,39 @@ function finish(){
 }
 
 /* ---------- lyd ut ---------- */
-let ac=null;
-function actx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}
-function tone(m,when=0,dur=.8){
-  const c=actx(),o=c.currentTime+when,f=440*2**((m-69)/12),len=Math.max(.7,dur),g=c.createGain();
-  g.connect(c.destination);g.gain.setValueAtTime(0,o);g.gain.linearRampToValueAtTime(.32,o+.012);g.gain.exponentialRampToValueAtTime(.001,o+len);
-  for(const[h,a]of[[1,1],[2,.35],[3,.12],[4,.05]]){const os=c.createOscillator(),gg=c.createGain();os.type='sine';os.frequency.value=f*h;gg.gain.value=a;os.connect(gg).connect(g);os.start(o);os.stop(o+len+.05)}
-  busyUntil=Math.max(busyUntil,performance.now()+(when+len)*1000+150);
+let ac=null,out=null,held=0;
+function actx(){
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;ac=new A();
+    out=ac.createDynamicsCompressor();out.threshold.value=-12;out.ratio.value=4;out.connect(ac.destination)}
+  if(ac.state==='suspended')ac.resume();return ac}
+/* ekte flygel: Salamander Grand Piano (Alexander Holm, CC BY 3.0), én prøve hver lille ters, resten tones opp/ned */
+const SAMP=['C3','Ds3','Fs3','A3','C4','Ds4','Fs4','A4','C5','Ds5','Fs5','A5','C6','Ds6','Fs6','A6','C7'];
+const smp={};
+function loadPiano(){const c=actx();
+  for(const n of SAMP){const m=(+n.at(-1)+1)*12+{C:0,Ds:3,Fs:6,A:9}[n.slice(0,-1)];
+    fetch('piano/'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(ab=>new Promise((res,rej)=>c.decodeAudioData(ab,res,rej))).then(buf=>{smp[m]=buf}).catch(()=>{})}}
+function synth(m,t,g){ // reserve hvis opptakene ikke er lastet
+  const c=ac,f=440*2**((m-69)/12),o=[];
+  for(const[h,a]of[[1,1],[2,.35],[3,.12],[4,.05]]){const os=c.createOscillator(),gg=c.createGain();os.frequency.value=f*h;gg.gain.value=a*.35;os.connect(gg).connect(g);os.start(t);o.push(os)}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.01);g.gain.setTargetAtTime(.25,t+.01,.6);return o}
+function startNote(m,when=0,vel=1.8){
+  const c=actx(),t=c.currentTime+when,g=c.createGain();g.connect(out);
+  const ks=Object.keys(smp).map(Number);let src=[];
+  if(ks.length){const k=ks.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a),s=c.createBufferSource();
+    s.buffer=smp[k];s.playbackRate.value=2**((m-k)/12);g.gain.value=vel;s.connect(g);s.start(t);src=[s]}
+  else src=synth(m,t,g);
+  return{stop(at){const tt=Math.max(c.currentTime,at??0);g.gain.cancelScheduledValues(tt);g.gain.setValueAtTime(g.gain.value||vel,tt);g.gain.setTargetAtTime(0,tt,.07);src.forEach(x=>{try{x.stop(tt+.5)}catch(e){}})}};
 }
-function stopDemo(){if(demoTimer){demoTimer.forEach(clearTimeout);demoTimer=null;$('demo').textContent='Spill sangen for meg'}}
+let demoVoices=[];
+function tone(m,when=0,dur=1.2){ // spill en tone med fast lengde (Hør tonen, Spill sangen)
+  const v=startNote(m,when);v.stop(ac.currentTime+when+Math.max(.25,dur));demoVoices.push(v);if(demoVoices.length>64)demoVoices.shift();
+  busyUntil=Math.max(busyUntil,performance.now()+(when+Math.max(.25,dur))*1000+450);
+}
+function stopDemo(){if(demoTimer){demoTimer.forEach(clearTimeout);demoTimer=null;$('demo').textContent='Spill sangen for meg';demoVoices.forEach(v=>v.stop());demoVoices=[]}}
 function demo(){
   if(demoTimer){stopDemo();pos=0;update();prompt();return}
   const beat=.55;let t=0;demoTimer=[];$('demo').textContent='Stopp';
-  notes.forEach((n,i)=>{tone(n.m,t,n.d*beat);demoTimer.push(setTimeout(()=>{pos=i;update();say('Hør og se','', n.w?`«${n.w}»`:'')},t*1000));t+=n.d*beat});
+  notes.forEach((n,i)=>{tone(n.m,t,n.d*beat*.92);demoTimer.push(setTimeout(()=>{pos=i;update();say('Hør og se','', n.w?`«${n.w}»`:'')},t*1000));t+=n.d*beat});
   demoTimer.push(setTimeout(()=>{demoTimer=null;$('demo').textContent='Spill sangen for meg';pos=0;update();prompt()},t*1000+400));
 }
 
@@ -461,7 +482,7 @@ function tick(){
   const N=buf.length,sr=ac.sampleRate;let s=0;for(let i=N-1024;i<N;i++)s+=buf[i]*buf[i];
   const r1=Math.sqrt(s/1024),now=performance.now();
   $('lvl').style.width=Math.min(100,Math.sqrt(r1)*220)+'%';
-  if(now<busyUntil||demoTimer){cand=-1;stab=0;tHit=0;armed=false;hist=[];return}
+  if(now<busyUntil||demoTimer||held>0){cand=-1;stab=0;tHit=0;armed=false;hist=[];return}
   if(r1<nf*2.5)nf=nf*.97+r1*.03;
   const sv=SENS[(S.sens||4)-1],thr=Math.max(sv.g,nf*2);
   // nytt anslag: lyden stiger brått i forhold til de siste ~80 ms
@@ -616,8 +637,15 @@ $('restart').addEventListener('click',()=>{stopDemo();pos=0;update();prompt()});
 $('hear').addEventListener('click',()=>{const n=notes[pos];if(n)tone(n.m)});
 $('demo').addEventListener('click',demo);
 $('sheet').addEventListener('click',e=>{const g=e.target.closest('[data-i]');if(g){stopDemo();pos=+g.dataset.i;update(false);prompt()}});
+// skjermpianoet: tonen klinger så lenge fingeren holdes på tangenten, og dempes når den slippes
+const touching=new Map();
+function keyUp(e){const h=touching.get(e.pointerId);if(!h)return;touching.delete(e.pointerId);h.v.stop();h.k.classList.remove('press');
+  held=Math.max(0,held-1);busyUntil=Math.max(busyUntil,performance.now()+450)}
 $('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();const m=+k.dataset.m;
-  k.classList.add('press');setTimeout(()=>k.classList.remove('press'),180);tone(m);if(!demoTimer)played(m)});
+  keyUp(e);k.classList.add('press');touching.set(e.pointerId,{v:startNote(m),k});held++;if(!demoTimer)played(m)});
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,keyUp);
+$('kb').addEventListener('pointerout',e=>{if(e.pointerType==='mouse'&&!e.buttons)return;const k=e.target.closest('.k'),h=touching.get(e.pointerId);if(h&&h.k===k&&!k.contains(e.relatedTarget))keyUp(e)});
+$('kb').addEventListener('contextmenu',e=>e.preventDefault());
 $('songsBtn').addEventListener('click',()=>{renderList();$('songs').classList.add('open')});
 $('closeSongs').addEventListener('click',()=>$('songs').classList.remove('open'));
 $('songs').addEventListener('click',e=>{
@@ -648,8 +676,9 @@ $('again').addEventListener('click',()=>{$('fin').classList.remove('open');pos=0
 $('pick').addEventListener('click',()=>{$('fin').classList.remove('open');renderList();$('songs').classList.add('open')});
 addEventListener('keydown',e=>{if(e.key==='Escape'){$('songs').classList.remove('open');$('fin').classList.remove('open')}});
 
-setLevel(S.level);load(S.cur);
-window.__tp={yin,parseXML,parseText,played,get pos(){return pos},get notes(){return notes}};
+setLevel(S.level);load(S.cur);try{loadPiano()}catch(e){}
+addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume()},{capture:true,passive:true});
+window.__tp={smp,get held(){return held},yin,parseXML,parseText,played,get pos(){return pos},get notes(){return notes}};
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#name,#txt').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

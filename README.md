@@ -6,3 +6,5 @@ Appen viser neste note, lytter til pianoet med mikrofonen og går videre når ri
 Åpne siden i Safari på iPad, trykk Del-knappen og «Legg til på Hjem-skjerm».
 
 Egne sanger kan lastes opp som MusicXML (.musicxml/.mxl) eller skrives inn som tall, f.eks. `4 4 8 8 9 9 8:2`.
+
+Pianolyden i skjermpianoet er Salamander Grand Piano av Alexander Holm, lisensiert CC BY 3.0 (mp3-utgaven fra Tone.js).
