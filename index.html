@@ -59,7 +59,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 
 .kbwrap{padding:8px max(3vw,14px) 10px;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent);background:var(--bg)}
 .kbwrap.hide{display:none}
-#kb{display:block;width:100%;height:auto;max-height:26vh;touch-action:manipulation}
+#kb{display:block;width:100%;height:auto;max-height:22vh;touch-action:manipulation}
 #kb text{font-family:"Baloo 2",Nunito,sans-serif;pointer-events:none}
 #kb .w{fill:#fff;stroke:#222;stroke-width:1.5}
 #kb .k.press .w{fill:#d6d6dc}#kb .k.press .b{fill:#444}
@@ -69,8 +69,8 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 @keyframes pulse{50%{opacity:.35}}
 
 .sheet{overflow:auto;padding:8px max(3vw,14px) 30px;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent);background:var(--card);-webkit-overflow-scrolling:touch}
-.line{margin:10px 0 4px;overflow-x:auto}
-.line svg{display:block;width:calc(var(--w)*1.25px);max-width:100%;height:auto}
+.line{overflow-x:auto}
+.line svg{display:block;width:calc(var(--w)*1.1px);max-width:100%;height:auto}
 .staff text.clef{font-family:"Noto Music",serif}
 .nums text{font-family:"Baloo 2",Nunito,sans-serif}
 .L1 .staff{display:none}
@@ -81,6 +81,10 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 [data-i].cur .bg{fill:var(--hl)}
 [data-i].done{opacity:.32}
 .hint{color:var(--soft);font-size:15px;margin:10px 0 0}
+.lyr text{font-family:Nunito,sans-serif;fill:var(--ink)}
+.lyr .cur text{font-weight:800;fill:var(--bad)}
+.lyr .ly.cur .bg,.lyr .ly .bg{fill:none}
+.line{margin:14px 0 6px}
 
 .over{position:fixed;inset:0;background:#0b1020cc;display:none;place-items:center;z-index:20;padding:16px}
 .over.open{display:grid}
@@ -94,7 +98,8 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 .card .dots{display:flex;gap:3px;margin-top:auto;flex-wrap:wrap}
 .card .dots i{width:12px;height:12px;border-radius:50%}
 .card[aria-current=true]{outline:3px solid var(--ink)}
-.del{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;font-size:14px}
+.acts{position:absolute;top:8px;right:8px;display:flex;gap:4px}.del{min-height:36px;padding:0 12px;font-size:14px}
+.card b{padding-right:70px}
 .up{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 28px}
 .up h3{font-size:24px;grid-column:1/-1}
 .up label{font-weight:700;display:block;margin-bottom:4px}
@@ -163,7 +168,9 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
    <label for="name">Eller skriv den inn</label>
    <input type="text" id="name" placeholder="Navn på sangen" autocomplete="off">
    <textarea id="txt" style="margin-top:8px" spellcheck="false" placeholder="4 4 8 8 9 9 8:2&#10;7 7 6 6 5 5 4:2"></textarea>
-   <p>Ett tall per tangent. <code>:2</code> etter tallet betyr hold lenge, <code>:.5</code> betyr fort. Ny linje gir ny notelinje. Tekst kan stå etter et kolon til: <code>4::Li</code>. Notenavn går også: <code>C D E F G A H</code>, <code>Fiss</code>, <code>C5</code>.</p>
+   <p>Ett tall per tangent. <code>:2</code> etter tallet betyr hold lenge, <code>:.5</code> betyr fort. Ny linje gir ny notelinje. Sangtekst skrives etter to kolon: <code>4::Li</code> eller <code>8:2:sko</code>. Notenavn går også: <code>C D E F G A H</code>, <code>Fiss</code>, <code>C5</code>. Skriv <code>3/4</code> alene på første linje for tretakt.</p>
+   <p>Trykk <b>Endre</b> på en sang over for å rette noter eller legge inn sangtekst.</p>
+   <p id="editing" style="color:var(--ink);font-weight:700"></p>
    <div class="btns"><button class="main" id="saveTxt">Lagre sangen</button></div>
   </div>
   <div class="err" id="err" role="alert" style="grid-column:1/-1"></div>
@@ -215,7 +222,26 @@ const BUILTIN=[
    p('9 9 9:2 9 9 9:2'),p('9 11 7:1.5 8:.5 9:4'),p('10 10 10 10 10 9 9 9:.5 9:.5'),p('11 11 10 8 7:4')]},
  {id:'ode',t:'Ode til gleden',sub:'Beethoven · tommel på 7',hint:'Den lave 4-eren i linje 6 kommer brått.',lines:[
    p('9 9 10 11 11 10 9 8'),p('7 7 8 9 9:1.5 8:.5 8:2'),p('9 9 10 11 11 10 9 8'),p('7 7 8 9 8:1.5 7:.5 7:2'),
-   p('8 8 9 7 8 9:.5 10:.5 9 7'),p('8 9:.5 10:.5 9 8 7 8 4:2'),p('9 9 10 11 11 10 9 8'),p('7 7 8 9 8:1.5 7:.5 7:2')]}
+   p('8 8 9 7 8 9:.5 10:.5 9 7'),p('8 9:.5 10:.5 9 8 7 8 4:2'),p('9 9 10 11 11 10 9 8'),p('7 7 8 9 8:1.5 7:.5 7:2')]},
+ {id:'lam',t:'Lite lam',sub:'Engelsk barnesang · tommel på 7',lines:[
+   p('9 8 7 8 9 9 9:2'),p('8 8 8:2 9 11 11:2'),p('9 8 7 8 9 9 9 9'),p('8 8 9 8 7:4')]},
+ {id:'maane',t:'I måneskinnet',sub:'Fransk folketone · tommel på 7',lines:[
+   p('7 7 7 8 9:2 8:2'),p('7 9 8 8 7:4'),p('7 7 7 8 9:2 8:2'),p('7 9 8 8 7:4'),p('8 8 8 8 5:2 5:2'),p('8 7 6 5 4:4'),p('7 7 7 8 9:2 8:2'),p('7 9 8 8 7:4')],
+   hint:'Midtdelen går ned til 4 og 5. Flytt hånden før dere kommer dit.'},
+ {id:'ro',t:'Ro, ro, ro din båt',sub:'Tommel på 4',bar:3,lines:[
+   p('4:1.5:Ro 4:1.5:ro 4::ro 5:.5:din 6:1.5:båt'),p('6 5:.5 6 7:.5 8:3'),p('11:.5 11:.5 11:.5 8:.5 8:.5 8:.5 6:.5 6:.5 6:.5 4:.5 4:.5 4:.5'),p('8 7:.5 6 5:.5 4:3')],
+   hint:'Linje tre er rask: tre og tre toner på hver tangent.'},
+ {id:'london',t:'London Bridge',sub:'Engelsk barnesang · tommel på 4',lines:[
+   p('8:1.5 9:.5 8 7 6 7 8:2'),p('5 6 7:2 6 7 8:2'),p('8:1.5 9:.5 8 7 6 7 8:2'),p('5:2 8:2 6 4:3')]},
+ {id:'gard',t:'Old MacDonald',sub:'Engelsk barnesang · tommel på 4',lines:[
+   p('4 4 4 1 2 2 1:2'),p('6 6 5 5 4:3 1'),p('4 4 4 1 2 2 1:2'),p('6 6 5 5 4:3 1:.5 1:.5'),
+   p('4 4 4 1:.5 1:.5 4 4 4:2'),p('4:.5 4:.5 4 4:.5 4:.5 4 4:.5 4:.5 4:.5 4:.5 4 4'),p('4 4 4 1 2 2 1:2'),p('6 6 5 5 4:4')],
+   hint:'Mange like toner etter hverandre. Slipp tangenten litt mellom hver gang.'},
+ {id:'gladejul',t:'Glade jul',sub:'Julesang · Stille natt-melodien',bar:3,lines:[
+   p('4:1.5:Gla 5:.5:de 4::jul 2:3 4:1.5:hel 5:.5:li 4::ge 2:3:jul'),p('8:2 8 6:3 7:2 7 4:3'),
+   p('5:2 5 7:1.5 6:.5 5 4:1.5 5:.5 4 2:3'),p('5:2 5 7:1.5 6:.5 5 4:1.5 5:.5 4 2:3'),
+   p('8:2 8 10:1.5 8:.5 6 7:3 9:3'),p('7:1.5 4:.5 2 4:1.5 3:.5 1 0:6')],
+   hint:'Siste tone er stjerne-tangenten, rett til venstre for 1.'}
 ];
 
 /* ---------- lagring ---------- */
@@ -223,17 +249,20 @@ const KEY='tallpiano-app-v1';
 let S={songs:[],cur:'mikkel',level:'1',oct:true,kbHint:true,sens:4,kbShow:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const all=()=>[...BUILTIN,...S.songs];
+const all=()=>[...BUILTIN.map(b=>S.edits?.[b.id]?{...b,...S.edits[b.id],id:b.id,edited:true}:b),...S.songs];
+let editing=null;
 
 /* ---------- tilstand ---------- */
 let song,notes=[],pos=0,busyUntil=0,demoTimer=null;
 
 /* ---------- tegning av noteark ---------- */
-const adv=d=>26+22*Math.min(d,4),X0=74;
+// avstand følger notelengden: korte noter står tett, lange får luft
+const adv=d=>20+40*Math.min(d,4),X0=74;
 function layout(line,i0){let x=X0,b=0;return line.map((n,j)=>{const o={...n,x,b,i:i0+j};x+=adv(n.d);b+=n.d;return o})}
+function bars(L,bar){const out=[];L.forEach((n,j)=>{const e=(n.b+n.d)/bar;if(j<L.length-1&&Math.abs(e-Math.round(e))<1e-6)out.push(L[j+1].x-Math.min(24,adv(L[j+1].d)/2+4))});return out}
 const stepOf=m=>Math.floor(m/12-1)*7+LET[m%12];
 const sOf=m=>stepOf(m)-30; // 0 = E4 (nederste linje)
-function staffSvg(L){
+function staffSvg(L,bar){
   const W=L.at(-1).x+adv(L.at(-1).d)-6,ss=L.map(n=>sOf(n.m)),hi=Math.max(8,...ss),lo=Math.min(0,...ss);
   const base=hi*5+42,H=base-lo*5+42,y=s=>base-s*5,o=[];
   for(let s=0;s<=8;s+=2)o.push(`<line x1="4" x2="${W}" y1="${y(s)}" y2="${y(s)}" stroke="var(--line)" stroke-width="1.2"/>`);
@@ -252,29 +281,35 @@ function staffSvg(L){
       if(n.d<.5)g.push(`<path d="M${sx} ${ey+(up?8:-8)} q 10 ${up?8:-8} 8 ${up?20:-20}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`)}
     o.push(`<g class="h" data-i="${n.i}">${g.join('')}</g>`);
   }
-  L.forEach((n,j)=>{const e=n.b+n.d;if(e%4===0&&j<L.length-1)o.push(`<line x1="${n.x+adv(n.d)-20}" x2="${n.x+adv(n.d)-20}" y1="${y(8)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.2"/>`)});
+  for(const bx of bars(L,bar))o.push(`<line x1="${bx}" x2="${bx}" y1="${y(8)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.2"/>`);
   o.push(`<line x1="${W}" x2="${W}" y1="${y(8)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.6"/>`);
   return `<svg class="staff" viewBox="0 0 ${W+2} ${H}" style="--w:${W+2}">${o.join('')}</svg>`;
 }
-function numsSvg(L){
-  const W=L.at(-1).x+adv(L.at(-1).d)-6,hasW=L.some(n=>n.w),H=hasW?90:70,o=[];
+function lyrSvg(L){ // sangtekst over notene
+  const W=L.at(-1).x+adv(L.at(-1).d)-6,o=[];
+  for(const n of L)if(n.w)o.push(`<g class="ly" data-i="${n.i}"><text x="${n.x}" y="22" text-anchor="middle" font-size="18">${esc(n.w)}</text></g>`);
+  return `<svg class="lyr" viewBox="0 0 ${W+2} 30" style="--w:${W+2}">${o.join('')}</svg>`;
+}
+function numsSvg(L,bar){
+  const W=L.at(-1).x+adv(L.at(-1).d)-6,H=66,o=[];
+  for(const bx of bars(L,bar))o.push(`<line class="bar" x1="${bx}" x2="${bx}" y1="6" y2="${H-6}" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="3 4"/>`);
   for(const n of L){
-    const r=n.d<1?14:18,cy=26,lb=label(n.m),long=lb.length>2,g=[];
-    g.push(`<rect class="bg" x="${n.x-22}" y="2" width="44" height="${H-4}" rx="12"/>`);
-    if(n.d>=2)g.push(`<rect class="hold" x="${n.x}" y="${cy-5}" width="${adv(n.d)-30}" height="10" rx="5" fill="${col(n.m)}" opacity=".45"/>`);
+    const r=n.d<1?14:18,cy=24,lb=label(n.m),long=lb.length>2,g=[];
+    g.push(`<rect class="bg" x="${n.x-22}" y="0" width="44" height="${H}" rx="12"/>`);
+    if(n.d>=2)g.push(`<rect class="hold" x="${n.x}" y="${cy-5}" width="${adv(n.d)-34}" height="10" rx="5" fill="${col(n.m)}" opacity=".45"/>`);
     g.push(`<circle cx="${n.x}" cy="${cy}" r="${r}" fill="${col(n.m)}"/>`);
     g.push(`<text x="${n.x}" y="${cy+(long?5:n.d<1?6:8)}" text-anchor="middle" font-size="${long?13:n.d<1?18:23}" font-weight="800" fill="${txtc(n.m)}">${esc(lb)}</text>`);
     if(!long)g.push(`<text class="nm" x="${n.x}" y="${cy+36}" text-anchor="middle" font-size="14" fill="var(--soft)">${nm(n.m)}</text>`);
-    if(n.w)g.push(`<text x="${n.x}" y="${cy+57}" text-anchor="middle" font-size="15" fill="var(--ink)">${esc(n.w)}</text>`);
     o.push(`<g class="n" data-i="${n.i}">${g.join('')}</g>`);
   }
   return `<svg class="nums" viewBox="0 0 ${W+2} ${H}" style="--w:${W+2}">${o.join('')}</svg>`;
 }
 function renderSheet(){
   let i0=0;
-  $('sheet').innerHTML=song.lines.map(l=>{const L=layout(l,i0);i0+=l.length;return `<div class="line">${staffSvg(L)}${numsSvg(L)}</div>`}).join('')
+  const bar=song.bar||4;
+  $('sheet').innerHTML=song.lines.map(l=>{const L=layout(l,i0);i0+=l.length;return `<div class="line">${L.some(n=>n.w)?lyrSvg(L):''}${staffSvg(L,bar)}${numsSvg(L,bar)}</div>`}).join('')
    +(song.hint?`<p class="hint">${esc(song.hint)}</p>`:'')
-   +`<p class="hint">Lang sirkel med hale: hold tonen lenger. Liten sirkel: spill fort. Trykk på en note for å hoppe dit.</p>`;
+   +`<p class="hint">Avstanden viser hvor lenge tonen varer: tett betyr fort, lang hale betyr hold lenge. De stiplede strekene deler sangen i takter. Trykk på en note for å hoppe dit.</p>`;
 }
 
 /* ---------- klaviatur ---------- */
@@ -387,9 +422,13 @@ function demo(){
 
 /* ---------- mikrofon og tonegjenkjenning (YIN) ---------- */
 let mic=null,an=null,buf=null,yd=null,raf=0;
-let nf=.0005,cand=-1,stab=0,armed=true,lastM=-1,silent=0,wrongShown=-1,tHit=0,hist=[],lastOnset=0,holdUntil=0;
+let nf=.0005,cand=-1,stab=0,armed=true,lastM=-1,silent=0,wrongShown=-1,tHit=0,hist=[],lastOnset=0,holdUntil=0,fade=0;
+// spekter: ny energi etter et anslag sammenlignet med klangen rett før, så toner som fortsatt klinger ikke forstyrrer
+let fdb=null,spec=null,ring=[],ri=0,refSpec=null,nw=null,sHit=0,sBest=-1,sN=0;
+const HW=[1,.8,.6,.5,.4,.3];
+function sal(m,bin,a=nw){const f=440*2**((m-69)/12);let s=0;for(let h=1;h<=6;h++){const i=Math.floor(f*h/bin);if(i+1>=a.length)break;s+=HW[h-1]*Math.max(a[i],a[i+1])}return s}
 // følsomhet 1–5: laveste lydnivå som regnes som spilling, og hvor tydelig målnoten må høres
-const SENS=[{g:.006,d:.22},{g:.003,d:.28},{g:.0015,d:.34},{g:.0007,d:.4},{g:.0003,d:.48}];
+const SENS=[{g:.006,d:.25},{g:.003,d:.32},{g:.0015,d:.4},{g:.0007,d:.47},{g:.0003,d:.55}];
 const W=2048;
 function yin(b,sr){ // b = nyeste del av lyden, lengde W+tMax+2
   const tMin=Math.floor(sr/1600),tMax=b.length-W-2;
@@ -406,12 +445,16 @@ function dmin(tau,w=.02){ // laveste YIN-verdi rundt en gitt periode
   if(a>b)return 1;let mn=1;for(let t=a;t<=b;t++)if(yd[t]<mn)mn=yd[t];return mn}
 function targetScore(m,sr){ // lav verdi = målnoten høres tydelig
   const tau=sr/(440*2**((m-69)/12));let dt=dmin(tau);
-  if(S.oct)dt=Math.min(dt,dmin(tau/2),tau*2<yd.length-2?dmin(tau*2):1);
+  // Ikke sjekk oktaven under: en G som klinger (11) svinger også i takt med en lav C,
+  // og da hoppet appen over C-en (7) i Mikkel Rev.
+  if(S.oct)dt=Math.min(dt,dmin(tau/2));
   else if(dmin(tau/2)<dt+.15)return 1; // det som høres er en oktav høyere
+  if(dmin(tau/3)<dt+.1)return 1; // det som høres er en kvint over oktaven
   const nb=Math.min(dmin(tau*1.0595,.015),dmin(tau/1.0595,.015));
   return dt<nb?dt:1;
 }
-function hit(m){played(m);armed=false;lastM=m;tHit=0;stab=0;cand=-1;wrongShown=-1}
+function hit(m,why){played(m);armed=false;lastM=m;tHit=0;stab=0;cand=-1;wrongShown=-1;sHit=0;sN=0;sBest=-1;
+  if(spec)for(let k=0;k<8;k++){if(!ring[k])ring[k]=new Float32Array(spec.length);ring[k].set(spec)}} // det som klinger nå teller ikke som nytt
 function tick(){
   raf=requestAnimationFrame(tick);
   an.getFloatTimeDomainData(buf);
@@ -423,21 +466,40 @@ function tick(){
   const sv=SENS[(S.sens||4)-1],thr=Math.max(sv.g,nf*2);
   // nytt anslag: lyden stiger brått i forhold til de siste ~80 ms
   hist.push(r1);if(hist.length>6)hist.shift();
-  if(hist.length>2&&r1>thr&&r1>Math.min(...hist.slice(0,-1))*1.35+thr*.3&&now>lastOnset+90){lastOnset=now;armed=true;holdUntil=now+55;tHit=0;cand=-1;stab=0}
+  an.getFloatFrequencyData(fdb);for(let i=0;i<fdb.length;i++)spec[i]=10**(fdb[i]/10);
+  if(hist.length>2&&r1>thr&&r1>Math.min(...hist.slice(0,-1))*1.25+thr*.3&&now>lastOnset+90){lastOnset=now;armed=true;holdUntil=now+55;tHit=0;cand=-1;stab=0;sHit=0;sN=0;sBest=-1}
+  // referanse: det sterkeste i hver frekvens for 70–130 ms siden
+  refSpec.fill(0);for(let k=4;k<=8;k++){const r=ring[(ri-k+16)%8];if(r)for(let i=0;i<r.length;i++)if(r[i]>refSpec[i])refSpec[i]=r[i]}
+  if(!ring[ri%8])ring[ri%8]=new Float32Array(spec.length);ring[ri%8].set(spec);ri++;
   if(r1<thr){if(++silent>4){armed=true;lastM=-1}cand=-1;stab=0;tHit=0;return}
   silent=0;
   if(now<holdUntil)return; // vent til analysen bare ser den nye tonen
   const tMax=Math.min(Math.floor(sr/55),N-W-2),r=yin(buf.subarray(N-W-tMax-2),sr);
   const n=notes[pos];if(!n)return;
   // samme tone (eller oktav) som forrige krever et nytt anslag, ellers holder det at tonen høres
+  // forrige tone har stilnet (tangenten er sluppet): da kan samme tone telle igjen
+  if(!armed&&lastM>=0&&matches(n.m,lastM)){if(targetScore(lastM,sr)>.65){if(++fade>=4){armed=true;fade=0}}else fade=0}
   const may=armed||!matches(n.m,lastM);
-  if(may){if(targetScore(n.m,sr)<sv.d){if(++tHit>=2){hit(n.m);return}}else tHit=0}
+  if(may){if(targetScore(n.m,sr)<sv.d){if(++tHit>=2){hit(n.m,"yinT");return}}else tHit=0}
+  // hvilken tone kom nettopp til? Ny energi sammenlignet med like før, så toner som klinger videre ikke forstyrrer
+  const since=now-lastOnset;
+  if(ri>9){
+    const bin=sr/an.fftSize;let tot=0,all=0;
+    for(let i=0;i<nw.length;i++){const v=spec[i]-2*refSpec[i];nw[i]=v>0?v:0;if(i>8&&i<500){tot+=nw[i];all+=spec[i]}}
+    const mean=all/491;
+    let best=-1,bs=0;for(let m=Math.max(36,kbRange[0]-12);m<=Math.min(96,kbRange[1]+12);m++){const v=sal(m,bin);if(v>bs){bs=v;best=m}}
+    if(bs>20*mean&&bs>tot*.08&&bs>.2*sal(best,bin,spec)&&r1>=.9*hist[0]){ // lyden må ikke være på vei ned (dempeklikk)
+      if(matches(best,n.m)){if(++sHit>=2){hit(n.m,"spec");return}}
+      else{sHit=0;if(best===sBest)sN++;else{sBest=best;sN=1}
+        if(sN>=5&&bs>.35*sal(best,bin,spec)&&best!==wrongShown&&!matches(best,lastM)&&best>=kbRange[0]&&best<=kbRange[1]){wrongShown=best;played(best)}}
+    }else{sHit=0}
+  }
   if(!r||r.q<.75){stab=0;return}
   const m=Math.round(69+12*Math.log2(r.f/440));
   if(m===cand)stab++;else{cand=m;stab=1}
   $('heard').textContent=stab>=2&&m>=kbRange[0]-12&&m<=kbRange[1]+12?'Hører '+label(m):'';
-  if(may&&stab>=2&&matches(m,n.m)){hit(n.m);return}
-  if(armed&&tHit===0&&stab>=5&&m!==wrongShown&&!matches(m,lastM)&&m>=kbRange[0]&&m<=kbRange[1]){wrongShown=m;played(m)}
+  if(may&&stab>=2&&matches(m,n.m)){hit(n.m,"yin");return}
+  if(armed&&tHit===0&&since>400&&stab>=5&&m!==wrongShown&&!matches(m,lastM)&&m>=kbRange[0]&&m<=kbRange[1]){wrongShown=m;played(m)}
 }
 async function toggleMic(){
   if(mic){cancelAnimationFrame(raf);mic.getTracks().forEach(t=>t.stop());mic=null;$('mic').classList.remove('on');$('mic').setAttribute('aria-pressed','false');$('mic').textContent='Lytt til pianoet';say('Mikrofonen er av','', 'Trykk på tangentene på skjermen, eller slå på lytting igjen.');return}
@@ -448,7 +510,8 @@ async function toggleMic(){
   }catch(e){
     say('Fikk ikke bruke mikrofonen','bad',location.protocol!=='https:'&&location.hostname!=='localhost'?'Appen må åpnes fra en https-adresse for å kunne lytte.':'Gi Safari lov til mikrofonen (aA-menyen i adressefeltet, Innstillinger for nettsted). På denne siden kan du trykke på tangentene på skjermen i stedet.');
     mic=null;return}
-  const src=c.createMediaStreamSource(mic);an=c.createAnalyser();an.fftSize=4096;buf=new Float32Array(an.fftSize);src.connect(an);
+  const src=c.createMediaStreamSource(mic);an=c.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;buf=new Float32Array(an.fftSize);src.connect(an);
+  fdb=new Float32Array(an.frequencyBinCount);spec=new Float32Array(fdb.length);refSpec=new Float32Array(fdb.length);nw=new Float32Array(fdb.length);ring=[];ri=0;
   $('mic').classList.add('on');$('mic').setAttribute('aria-pressed','true');$('mic').textContent='Lytter';
   armed=true;lastM=-1;hist=[];prompt();tick();
 }
@@ -463,12 +526,18 @@ function parseKey(k){
   const oct=r[3]!=null?+r[3]:(L==='C'&&!acc?5:4);return(oct+1)*12+pc;
 }
 function parseText(src){
-  const lines=[];
+  const lines=[];let bar=4;
   for(const raw of src.split(/\n|\|/)){const toks=raw.trim().split(/\s+/).filter(Boolean);if(!toks.length)continue;
+    const mt=/^(\d+)\/(\d+)$/.exec(toks[0]);if(mt&&toks.length===1){bar=+mt[1]*4/+mt[2];continue}
     lines.push(toks.map(t=>{const[k,d,...w]=t.split(':'),m=parseKey(k);if(m==null)throw new Error(`Forstår ikke «${t}». Bruk tall 1–11 eller notenavn.`);
-      return{m,d:d?parseFloat(d.replace(',','.'))||1:1,w:w.join(':')}}))}
+      return{m,d:d?parseFloat(d.replace(',','.'))||1:1,w:w.join(':').replace(/_/g,' ')}}))}
   if(!lines.length)throw new Error('Skriv minst én note.');
-  return lines;
+  return{lines,bar};
+}
+function toText(song){ // motsatt vei: sang til tall-tekst, så den kan endres
+  const k=m=>{const t=tan(m);return t>=0?String(t):nm(m)+(Math.floor(m/12)-1)};
+  return(song.bar&&song.bar!==4?`${song.bar}/4\n`:'')+song.lines.map(l=>l.map(n=>{const w=(n.w||'').replace(/\s+/g,'_');
+    return w?`${k(n.m)}:${n.d===1?'':n.d}:${w}`:n.d===1?k(n.m):`${k(n.m)}:${n.d}`}).join(' ')).join('\n');
 }
 function midiOf(p){const STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};const st=p.querySelector('step')?.textContent.trim();
   return(+p.querySelector('octave').textContent+1)*12+STEP[st]+Math.round(+(p.querySelector('alter')?.textContent||0))}
@@ -500,7 +569,8 @@ function parseXML(xml,fname){
   const ms=lines.flat().map(n=>n.m);let best=0,bc=-1;
   for(const sh of[0,-12,12,-24,24]){const c=ms.filter(m=>tan(m+sh)>0).length;if(c>bc){bc=c;best=sh}}
   if(best)lines.forEach(l=>l.forEach(n=>n.m+=best));
-  return{t:title||'Ny sang',lines,sub:best?`Lastet opp · flyttet ${Math.abs(best/12)} oktav ${best>0?'opp':'ned'}`:'Lastet opp'};
+  const tb=+(doc.querySelector('time beats')?.textContent||4),tt=+(doc.querySelector('time beat-type')?.textContent||4);
+  return{t:title||'Ny sang',lines,bar:tb*4/tt||4,sub:best?`Lastet opp · flyttet ${Math.abs(best/12)} oktav ${best>0?'opp':'ned'}`:'Lastet opp'};
 }
 async function unzipMxl(ab){
   const dv=new DataView(ab),u8=new Uint8Array(ab),dec=new TextDecoder();
@@ -522,7 +592,7 @@ async function onFile(f){
   $('err').textContent='';
   try{const nm2=f.name.toLowerCase();let s;
     if(nm2.endsWith('.mxl'))s=parseXML(await unzipMxl(await f.arrayBuffer()),f.name);
-    else{const t=await f.text();s=/^\s*</.test(t)?parseXML(t,f.name):{t:f.name.replace(/\.[^.]+$/,''),sub:'Lastet opp',lines:parseText(t)}}
+    else{const t=await f.text();s=/^\s*</.test(t)?parseXML(t,f.name):{t:f.name.replace(/\.[^.]+$/,''),sub:'Lastet opp',...parseText(t)}}
     addSong(s)}
   catch(e){$('err').textContent=e.message||'Klarte ikke å lese filen.'}
 }
@@ -532,7 +602,9 @@ function renderList(){
   $('list').innerHTML=all().map(s=>{const f=s.lines.flat();
     return `<div class="cw"><button class="card" data-id="${esc(s.id)}" aria-current="${s.id===S.cur}" style="--c:${col(f[0].m)}"><b>${esc(s.t)}</b><span>${esc(s.sub||'')} · ${f.length} noter</span>`
      +`<span class="dots">${f.slice(0,16).map(n=>`<i style="background:${col(n.m)}"></i>`).join('')}</span></button>`
-     +(s.id[0]==='u'?`<button class="del" data-del="${esc(s.id)}" aria-label="Slett ${esc(s.t)}">Slett</button>`:'')+'</div>'}).join('');
+     +`<span class="acts"><button class="del" data-edit="${esc(s.id)}" aria-label="Endre ${esc(s.t)}">Endre</button>`
+     +(s.id[0]==='u'?`<button class="del" data-del="${esc(s.id)}" aria-label="Slett ${esc(s.t)}">Slett</button>`:'')
+     +(s.edited?`<button class="del" data-reset="${esc(s.id)}" aria-label="Tilbakestill ${esc(s.t)}">Tilbakestill</button>`:'')+'</span></div>'}).join('');
 }
 
 /* ---------- hendelser ---------- */
@@ -549,12 +621,22 @@ $('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)
 $('songsBtn').addEventListener('click',()=>{renderList();$('songs').classList.add('open')});
 $('closeSongs').addEventListener('click',()=>$('songs').classList.remove('open'));
 $('songs').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]');if(ed){e.stopPropagation();const sg=all().find(x=>x.id===ed.dataset.edit);editing=sg.id;
+    $('name').value=sg.t;$('txt').value=toText(sg);$('saveTxt').textContent='Lagre endringer';$('editing').textContent=`Du endrer «${sg.t}». Skriv tekst etter to kolon, f.eks. 9::Bjel. Mellomrom i teksten skrives _.`;
+    $('txt').scrollIntoView({block:'center'});$('txt').focus();return}
+  const rs=e.target.closest('[data-reset]');if(rs){e.stopPropagation();delete S.edits[rs.dataset.reset];save();if(S.cur===rs.dataset.reset)load(S.cur);renderList();return}
   const d=e.target.closest('[data-del]');if(d){e.stopPropagation();S.songs=S.songs.filter(s=>s.id!==d.dataset.del);save();if(S.cur===d.dataset.del)load('mikkel');renderList();return}
   const c=e.target.closest('.card');if(c){load(c.dataset.id);$('songs').classList.remove('open');return}
   if(e.target===$('songs'))$('songs').classList.remove('open')});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value=''});
+function stopEdit(){editing=null;$('saveTxt').textContent='Lagre sangen';$('editing').textContent=''}
 $('saveTxt').addEventListener('click',()=>{$('err').textContent='';
-  try{addSong({t:$('name').value.trim()||'Min sang',sub:'Skrevet inn',lines:parseText($('txt').value)});$('txt').value='';$('name').value=''}
+  try{const p=parseText($('txt').value),t=$('name').value.trim()||'Min sang';
+    if(editing){const u=S.songs.find(x=>x.id===editing);
+      if(u)Object.assign(u,{t},p);else{S.edits=S.edits||{};S.edits[editing]={t,...p}}
+      save();const id=editing;stopEdit();renderList();load(id);$('songs').classList.remove('open')}
+    else addSong({t,sub:'Skrevet inn',...p});
+    $('txt').value='';$('name').value=''}
   catch(e){$('err').textContent=e.message}});
 $('oct').checked=S.oct;$('kbHint').checked=S.kbHint;$('sens').value=S.sens||4;
 $('sens').addEventListener('input',e=>{S.sens=+e.target.value;save()});
