@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Tallpiano øving</title>
+<meta name="claude:search" content="Øve-app for barn som lærer piano med tall på tangentene. Appen viser én note om gangen med farget tall eller ekte note, lytter til pianoet gjennom mikrofonen og går videre når riktig tone spilles. Man kan velge innebygde barnesanger eller laste opp eget noteark som MusicXML eller tall-tekst. Ligner en enkel notefølger eller pianotrener.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tallpiano">
+<meta name="theme-color" content="#1d2a4d">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;700&family=Noto+Music&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14161c);--ink:light-dark(#1b1d24,#f1f1f4);--soft:light-dark(#5b5f6b,#a9adb8);
+--band:#1d2a4d;--line:light-dark(#2a2d36,#d8dae0);--card:light-dark(#f4f2ec,#1f222b);--hl:light-dark(#fff1b8,#3d3a1c);
+--ok:#2f9e44;--bad:#d9480f;--sharp:#6b6f7a;
+--C:#e0362c;--D:#f08a1c;--E:#f5c518;--F:#3a9d44;--G:#17a2b8;--A:#3d4fb5;--H:#9234b0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;
+ display:grid;grid-template-rows:auto auto auto 1fr;height:100dvh;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{font-weight:700;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--G);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.main{background:var(--band);border-color:var(--band);color:#fff}
+header{background:var(--band);color:#fff;padding:10px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+header h1{font-size:clamp(24px,3.4vw,34px);font-weight:800;flex:1 1 220px}
+header h1 small{display:block;font:700 14px Nunito,sans-serif;color:#c9d2ee}
+header button{border-color:#ffffff66;background:transparent;color:#fff}
+header button[aria-pressed=true]{background:#fff;color:var(--band)}
+.seg{display:flex;gap:4px;align-items:center}
+.seg span{font-weight:700;font-size:15px;margin-right:4px;color:#c9d2ee}
+#mic.on{background:var(--ok);border-color:var(--ok)}
+.meter{width:60px;height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;display:none}
+.meter i{display:block;height:100%;width:0;background:#7ee08f}
+#mic.on+.meter{display:block}
+
+.stage{display:grid;grid-template-columns:auto 1fr;gap:12px 28px;align-items:center;padding:14px max(3vw,14px) 4px}
+#big{width:clamp(130px,20vw,190px);aspect-ratio:1;display:grid;place-items:center}
+#big svg{width:100%;height:100%;overflow:visible}
+#big text{font-family:"Baloo 2",Nunito,sans-serif}
+.say{font-family:"Baloo 2",Nunito,sans-serif;font-size:clamp(28px,4.4vw,44px);font-weight:800;line-height:1.1;min-height:1.1em}
+.say.ok{color:var(--ok)}.say.bad{color:var(--bad)}
+.sub{color:var(--soft);font-size:16px;min-height:1.5em}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.prog{height:10px;border-radius:5px;background:var(--card);overflow:hidden;margin-top:10px;max-width:520px}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+@media (max-width:560px){.stage{grid-template-columns:1fr;justify-items:center;text-align:center}.btns{justify-content:center}.prog{margin-inline:auto;width:100%}}
+
+.kbwrap{padding:6px max(3vw,14px) 8px}
+#kb{display:block;width:100%;height:auto;max-height:28vh;touch-action:manipulation}
+#kb text{font-family:"Baloo 2",Nunito,sans-serif;pointer-events:none}
+#kb .w{fill:#fff;stroke:#222;stroke-width:1.5}
+#kb .k.press .w{fill:#d6d6dc}#kb .k.press .b{fill:#444}
+#kb .k.tgt .w{fill:var(--hl)}
+#kb .k.tgt .glow{display:block}
+#kb .glow{display:none;animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+.sheet{overflow:auto;padding:8px max(3vw,14px) 30px;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent);background:var(--card);-webkit-overflow-scrolling:touch}
+.line{margin:10px 0 4px;overflow-x:auto}
+.line svg{display:block;width:calc(var(--w)*1.25px);max-width:100%;height:auto}
+.staff text.clef{font-family:"Noto Music",serif}
+.nums text{font-family:"Baloo 2",Nunito,sans-serif}
+.L1 .staff{display:none}
+.L3 .nums{display:none}
+.L2 .nums .nm,.L2 .nums .hold{display:none}
+[data-i]{cursor:pointer}
+[data-i] .bg{fill:transparent}
+[data-i].cur .bg{fill:var(--hl)}
+[data-i].done{opacity:.32}
+.hint{color:var(--soft);font-size:15px;margin:10px 0 0}
+
+.over{position:fixed;inset:0;background:#0b1020cc;display:none;place-items:center;z-index:20;padding:16px}
+.over.open{display:grid}
+.panel{background:var(--bg);color:var(--ink);border-radius:20px;width:min(980px,100%);max-height:92dvh;overflow:auto;padding:20px clamp(16px,3vw,30px);-webkit-user-select:text;user-select:text}
+.panel .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.panel h2{font-size:clamp(28px,4vw,38px);font-weight:800}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.cw{position:relative;display:grid}.card{text-align:left;border-radius:16px;border:0;background:var(--card);padding:14px 16px 12px;min-height:118px;display:flex;flex-direction:column;gap:6px;border-top:7px solid var(--c)}
+.card b{font:800 22px/1.1 "Baloo 2",Nunito,sans-serif}
+.card span{color:var(--soft);font-size:14px;font-weight:400}
+.card .dots{display:flex;gap:3px;margin-top:auto;flex-wrap:wrap}
+.card .dots i{width:12px;height:12px;border-radius:50%}
+.card[aria-current=true]{outline:3px solid var(--ink)}
+.del{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;font-size:14px}
+.up{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px 28px}
+.up h3{font-size:24px;grid-column:1/-1}
+.up label{font-weight:700;display:block;margin-bottom:4px}
+.up input[type=text],.up textarea{width:100%;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.up textarea{min-height:130px;font-family:ui-monospace,Menlo,monospace}
+.up p{margin:.3em 0;font-size:15px;color:var(--soft)}
+.up code{font-size:14px;background:var(--card);padding:1px 5px;border-radius:5px}
+.file{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;font-weight:700;background:var(--band);color:#fff;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.err{color:var(--bad);font-weight:700;min-height:1.5em}
+.settings{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;font-size:15px}
+.settings label{display:flex;gap:8px;align-items:center;min-height:44px}
+.settings input{width:22px;height:22px}
+
+.done-box{text-align:center;padding:30px 20px}
+.done-box h2{font-size:clamp(40px,7vw,64px);color:var(--ok)}
+.done-box .btns{justify-content:center}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
+.conf i{position:absolute;top:-30px;width:16px;height:16px;border-radius:50%;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.conf{display:none}#kb .glow{animation:none}.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1 id="title">Tallpiano<small id="pos">Velg en sang</small></h1>
+ <button id="songsBtn">Sanger og opplasting</button>
+ <div class="seg" role="group" aria-label="Nivå"><span>Nivå</span>
+  <button data-l="1" aria-pressed="true">1 Tall</button><button data-l="2" aria-pressed="false">2 Tall + noter</button><button data-l="3" aria-pressed="false">3 Noter</button>
+ </div>
+ <button id="mic" aria-pressed="false">Lytt til pianoet</button><span class="meter" aria-hidden="true"><i id="lvl"></i></span>
+</header>
+
+<section class="stage">
+ <div id="big" aria-live="polite"></div>
+ <div>
+  <div class="say" id="say">Trykk «Lytt til pianoet»</div>
+  <div class="sub" id="subsay">Så hører appen når du spiller riktig tone. Du kan også trykke på tangentene under.</div>
+  <div class="prog"><i id="bar"></i></div>
+  <div class="btns">
+   <button id="back">Tilbake</button>
+   <button id="skip">Hopp over</button>
+   <button id="hear">Hør tonen</button>
+   <button id="demo">Spill sangen for meg</button>
+   <button id="restart">Start på nytt</button>
+  </div>
+ </div>
+</section>
+
+<div class="kbwrap"><svg id="kb" role="group" aria-label="Pianotangenter"></svg></div>
+
+<main class="sheet L1" id="sheet"></main>
+
+<div class="over" id="songs" role="dialog" aria-modal="true" aria-labelledby="songsH"><div class="panel">
+ <div class="top"><h2 id="songsH">Velg sang</h2><button id="closeSongs">Lukk</button></div>
+ <div class="list" id="list"></div>
+ <div class="up">
+  <h3>Last opp eget noteark</h3>
+  <div>
+   <label>Fra fil</label>
+   <p>MusicXML (<code>.musicxml</code>, <code>.mxl</code> eller <code>.xml</code>) fra MuseScore, musescore.com, Flat eller andre noteprogram. Appen tar melodien i øverste stemme.</p>
+   <p style="margin:10px 0"><label class="file">Velg fil<input type="file" id="file" accept=".musicxml,.mxl,.xml,.txt,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,text/xml,text/plain"></label></p>
+  </div>
+  <div>
+   <label for="name">Eller skriv den inn</label>
+   <input type="text" id="name" placeholder="Navn på sangen" autocomplete="off">
+   <textarea id="txt" style="margin-top:8px" spellcheck="false" placeholder="4 4 8 8 9 9 8:2&#10;7 7 6 6 5 5 4:2"></textarea>
+   <p>Ett tall per tangent. <code>:2</code> etter tallet betyr hold lenge, <code>:.5</code> betyr fort. Ny linje gir ny notelinje. Tekst kan stå etter et kolon til: <code>4::Li</code>. Notenavn går også: <code>C D E F G A H</code>, <code>Fiss</code>, <code>C5</code>.</p>
+   <div class="btns"><button class="main" id="saveTxt">Lagre sangen</button></div>
+  </div>
+  <div class="err" id="err" role="alert" style="grid-column:1/-1"></div>
+ </div>
+ <div class="settings">
+  <label><input type="checkbox" id="oct" checked> Godta riktig tone i feil oktav (f.eks. 1 i stedet for 8)</label>
+  <label><input type="checkbox" id="kbHint" checked> Vis tangenten som skal spilles på nivå 1 og 2</label>
+ </div>
+</div></div>
+
+<div class="over" id="fin"><div class="panel done-box">
+ <h2>Bra spilt!</h2><p id="finTxt" style="font-size:20px"></p>
+ <div class="btns"><button class="main" id="again">Spill igjen</button><button id="pick">Velg ny sang</button></div>
+</div></div>
+<div class="conf" id="conf"></div>
+
+<script>
+{
+/* ---------- noter og farger ---------- */
+const PC=['C','Ciss','D','Diss','E','F','Fiss','G','Giss','A','B','H'];
+const LET=[0,0,1,1,2,3,3,4,4,5,5,6],SH=[0,1,0,1,0,0,1,0,1,0,1,0],LN=['C','D','E','F','G','A','H'];
+const TAN=[60,62,64,65,67,69,71,72,74,76,77,79]; // indeks = tallet på tangenten, 0 = umerket C (☆)
+const tan=m=>TAN.indexOf(m);
+const nm=m=>PC[((m%12)+12)%12];
+const col=m=>SH[m%12]?'var(--sharp)':`var(--${LN[LET[m%12]]})`;
+const txtc=m=>(!SH[m%12]&&LET[m%12]===2)?'#1b1d24':'#fff';
+const label=m=>{const t=tan(m);return t>0?String(t):t===0?'☆':nm(m)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- innebygde sanger (samme som notearkene) ---------- */
+const p=s=>s.trim().split(/\s+/).map(t=>{const[k,d,w]=t.split(':');return{m:TAN[+k],d:d?+d:1,w:w||''}});
+const BUILTIN=[
+ {id:'trappen',t:'Trappen',sub:'Oppvarming · tommel på 7',lines:[p('7 8 9 10 11:2 11:2'),p('10 9 8 7:2 7:2'),p('7 9 11:2 10 8 7:2')]},
+ {id:'mikkel',t:'Mikkel Rev',sub:'Tommel på 7',lines:[
+   p('11::Mik 9::kel 9:2:Rev 10::satt 8::og 8:2:skrev'),p('7 8 9 10 11 11 11:2'),p('11 9 9:2 10 8 8:2'),p('7 9 11 11 7:4'),
+   p('8 8 8 8 8 9 10:2'),p('9 9 9 9 9 10 11:2'),p('11 9 9:2 10 8 8:2'),p('7 9 11 11 7:4')]},
+ {id:'lisa',t:'Lisa gikk til skolen',sub:'Tommel på 4',lines:[
+   p('4::Li 5::sa 6::gikk 7::til 8:2:sko 8:2:len'),p('9::tripp 9::tripp 9::tripp 9::det 8:4:sa'),p('7 7 7 7 6:2 6:2'),p('5 5 5 5 4:4')]},
+ {id:'blinke',t:'Blinke, blinke, lille stjerne',sub:'Tommel på 4',lines:[
+   p('4 4 8 8 9 9 8:2'),p('7 7 6 6 5 5 4:2'),p('8 8 7 7 6 6 5:2'),p('8 8 7 7 6 6 5:2'),p('4 4 8 8 9 9 8:2'),p('7 7 6 6 5 5 4:2')]},
+ {id:'jakob',t:'Fader Jakob',sub:'Tommel på 4',hint:'Siste linje bruker tangent 1, helt nede til venstre.',lines:[
+   p('4::Fa 5::der 6::Ja 4::kob 4::Fa 5::der 6::Ja 4::kob'),p('6::so 7::ver 8:2:du 6::so 7::ver 8:2:du'),
+   p('8:.5:Hø 9:.5:rer 8:.5:du 7:.5:ei 6::klok 4::ka 8:.5:Hø 9:.5:rer 8:.5:du 7:.5:ei 6::klok 4::ka'),
+   p('4::Ding 1::dang 4:2:dong 4::ding 1::dang 4:2:dong')]},
+ {id:'bjelle',t:'Bjelleklang',sub:'Julesang · tommel på 7',lines:[
+   p('9::Bjel 9::le 9:2:klang 9::bjel 9::le 9:2:klang'),p('9 11 7:1.5 8:.5 9:4'),p('10 10 10:1.5 10:.5 10 9 9 9:.5 9:.5'),p('9 8 8 9 8:2 11:2'),
+   p('9 9 9:2 9 9 9:2'),p('9 11 7:1.5 8:.5 9:4'),p('10 10 10 10 10 9 9 9:.5 9:.5'),p('11 11 10 8 7:4')]},
+ {id:'ode',t:'Ode til gleden',sub:'Beethoven · tommel på 7',hint:'Den lave 4-eren i linje 6 kommer brått.',lines:[
+   p('9 9 10 11 11 10 9 8'),p('7 7 8 9 9:1.5 8:.5 8:2'),p('9 9 10 11 11 10 9 8'),p('7 7 8 9 8:1.5 7:.5 7:2'),
+   p('8 8 9 7 8 9:.5 10:.5 9 7'),p('8 9:.5 10:.5 9 8 7 8 4:2'),p('9 9 10 11 11 10 9 8'),p('7 7 8 9 8:1.5 7:.5 7:2')]}
+];
+
+/* ---------- lagring ---------- */
+const KEY='tallpiano-app-v1';
+let S={songs:[],cur:'mikkel',level:'1',oct:true,kbHint:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const all=()=>[...BUILTIN,...S.songs];
+
+/* ---------- tilstand ---------- */
+let song,notes=[],pos=0,busyUntil=0,demoTimer=null;
+
+/* ---------- tegning av noteark ---------- */
+const adv=d=>26+22*Math.min(d,4),X0=74;
+function layout(line,i0){let x=X0,b=0;return line.map((n,j)=>{const o={...n,x,b,i:i0+j};x+=adv(n.d);b+=n.d;return o})}
+const stepOf=m=>Math.floor(m/12-1)*7+LET[m%12];
+const sOf=m=>stepOf(m)-30; // 0 = E4 (nederste linje)
+function staffSvg(L){
+  const W=L.at(-1).x+adv(L.at(-1).d)-6,ss=L.map(n=>sOf(n.m)),hi=Math.max(8,...ss),lo=Math.min(0,...ss);
+  const base=hi*5+42,H=base-lo*5+42,y=s=>base-s*5,o=[];
+  for(let s=0;s<=8;s+=2)o.push(`<line x1="4" x2="${W}" y1="${y(s)}" y2="${y(s)}" stroke="var(--line)" stroke-width="1.2"/>`);
+  o.push(`<text class="clef" x="6" y="${y(0)+11}" font-size="58" fill="var(--ink)">𝄞</text>`);
+  for(const n of L){
+    const s=sOf(n.m),cy=y(s),hollow=n.d>=2,g=[];
+    g.push(`<rect class="bg" x="${n.x-16}" y="2" width="32" height="${H-4}" rx="10"/>`);
+    for(let l=-2;l>=s;l-=2)g.push(`<line x1="${n.x-11}" x2="${n.x+11}" y1="${y(l)}" y2="${y(l)}" stroke="var(--line)" stroke-width="1.2"/>`);
+    for(let l=10;l<=s;l+=2)g.push(`<line x1="${n.x-11}" x2="${n.x+11}" y1="${y(l)}" y2="${y(l)}" stroke="var(--line)" stroke-width="1.2"/>`);
+    if(SH[n.m%12])g.push(`<text x="${n.x-19}" y="${cy+6}" font-size="18" fill="var(--ink)">♯</text>`);
+    g.push(`<ellipse cx="${n.x}" cy="${cy}" rx="6.6" ry="4.8" transform="rotate(-20 ${n.x} ${cy})" fill="${hollow?'none':'var(--ink)'}" stroke="var(--ink)" stroke-width="1.8"/>`);
+    if(n.d===1.5||n.d===3)g.push(`<circle cx="${n.x+11}" cy="${cy-(s%2?0:2.5)}" r="2" fill="var(--ink)"/>`);
+    if(n.d<4){const up=s<4,sx=up?n.x+6:n.x-6,ey=up?cy-32:cy+32;
+      g.push(`<line x1="${sx}" x2="${sx}" y1="${cy}" y2="${ey}" stroke="var(--ink)" stroke-width="1.5"/>`);
+      if(n.d<1)g.push(`<path d="M${sx} ${ey} q 10 ${up?8:-8} 8 ${up?20:-20}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`);
+      if(n.d<.5)g.push(`<path d="M${sx} ${ey+(up?8:-8)} q 10 ${up?8:-8} 8 ${up?20:-20}" fill="none" stroke="var(--ink)" stroke-width="1.8"/>`)}
+    o.push(`<g class="h" data-i="${n.i}">${g.join('')}</g>`);
+  }
+  L.forEach((n,j)=>{const e=n.b+n.d;if(e%4===0&&j<L.length-1)o.push(`<line x1="${n.x+adv(n.d)-20}" x2="${n.x+adv(n.d)-20}" y1="${y(8)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.2"/>`)});
+  o.push(`<line x1="${W}" x2="${W}" y1="${y(8)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1.6"/>`);
+  return `<svg class="staff" viewBox="0 0 ${W+2} ${H}" style="--w:${W+2}">${o.join('')}</svg>`;
+}
+function numsSvg(L){
+  const W=L.at(-1).x+adv(L.at(-1).d)-6,hasW=L.some(n=>n.w),H=hasW?90:70,o=[];
+  for(const n of L){
+    const r=n.d<1?14:18,cy=26,lb=label(n.m),long=lb.length>2,g=[];
+    g.push(`<rect class="bg" x="${n.x-22}" y="2" width="44" height="${H-4}" rx="12"/>`);
+    if(n.d>=2)g.push(`<rect class="hold" x="${n.x}" y="${cy-5}" width="${adv(n.d)-30}" height="10" rx="5" fill="${col(n.m)}" opacity=".45"/>`);
+    g.push(`<circle cx="${n.x}" cy="${cy}" r="${r}" fill="${col(n.m)}"/>`);
+    g.push(`<text x="${n.x}" y="${cy+(long?5:n.d<1?6:8)}" text-anchor="middle" font-size="${long?13:n.d<1?18:23}" font-weight="800" fill="${txtc(n.m)}">${esc(lb)}</text>`);
+    if(!long)g.push(`<text class="nm" x="${n.x}" y="${cy+36}" text-anchor="middle" font-size="14" fill="var(--soft)">${nm(n.m)}</text>`);
+    if(n.w)g.push(`<text x="${n.x}" y="${cy+57}" text-anchor="middle" font-size="15" fill="var(--ink)">${esc(n.w)}</text>`);
+    o.push(`<g class="n" data-i="${n.i}">${g.join('')}</g>`);
+  }
+  return `<svg class="nums" viewBox="0 0 ${W+2} ${H}" style="--w:${W+2}">${o.join('')}</svg>`;
+}
+function renderSheet(){
+  let i0=0;
+  $('sheet').innerHTML=song.lines.map(l=>{const L=layout(l,i0);i0+=l.length;return `<div class="line">${staffSvg(L)}${numsSvg(L)}</div>`}).join('')
+   +(song.hint?`<p class="hint">${esc(song.hint)}</p>`:'')
+   +`<p class="hint">Lang sirkel med hale: hold tonen lenger. Liten sirkel: spill fort. Trykk på en note for å hoppe dit.</p>`;
+}
+
+/* ---------- klaviatur ---------- */
+let kbRange=[60,81];
+function renderKb(){
+  const ms=notes.map(n=>n.m);let lo=Math.min(60,...ms),hi=Math.max(81,...ms);
+  while(SH[lo%12])lo--;while(SH[hi%12])hi++;kbRange=[lo,hi];
+  const whites=[];for(let m=lo;m<=hi;m++)if(!SH[m%12])whites.push(m);
+  const kw=70,h=230,o=[],blk=[];
+  whites.forEach((m,i)=>{const x=i*kw,t=tan(m),lb=t>0?String(t):t===0?'☆':'';
+    o.push(`<g class="k" data-m="${m}"><rect class="w" x="${x+1}" y="0" width="${kw-2}" height="${h}" rx="7"/>`
+     +`<rect class="glow" x="${x+4}" y="4" width="${kw-8}" height="${h-8}" rx="6" fill="none" stroke="${col(m)}" stroke-width="6"/>`
+     +(t>0?`<rect x="${x+6}" y="${h-26}" width="${kw-12}" height="18" rx="5" fill="${col(m)}"/>`:'')
+     +(lb?`<text x="${x+kw/2}" y="${h-42}" text-anchor="middle" font-size="32" font-weight="800" fill="#1b1d24">${lb}</text>`:'')
+     +`<text class="kn" x="${x+kw/2}" y="${h-80}" text-anchor="middle" font-size="17" fill="#6b6f7a">${nm(m)}</text></g>`);
+    if(m<hi&&SH[(m+1)%12]){const bx=(i+1)*kw-kw*.3;
+      blk.push(`<g class="k" data-m="${m+1}"><rect class="b" x="${bx}" y="0" width="${kw*.6}" height="${h*.58}" rx="5" fill="#15161a"/>`
+       +`<rect class="glow" x="${bx+3}" y="3" width="${kw*.6-6}" height="${h*.58-6}" rx="4" fill="none" stroke="#ffd43b" stroke-width="5"/></g>`)}
+  });
+  const kb=$('kb');kb.setAttribute('viewBox',`0 0 ${whites.length*kw} ${h+2}`);kb.innerHTML=o.join('')+blk.join('');
+}
+
+/* ---------- stor visning av neste note ---------- */
+function renderBig(){
+  const n=notes[pos],el=$('big');
+  if(!n){el.innerHTML='';return}
+  if(S.level==='3'){
+    const s=sOf(n.m),y=v=>120-v*12,o=[];
+    for(let l=0;l<=8;l+=2)o.push(`<line x1="0" x2="200" y1="${y(l)}" y2="${y(l)}" stroke="var(--line)" stroke-width="2.4"/>`);
+    for(let l=-2;l>=s;l-=2)o.push(`<line x1="104" x2="156" y1="${y(l)}" y2="${y(l)}" stroke="var(--line)" stroke-width="2.4"/>`);
+    for(let l=10;l<=s;l+=2)o.push(`<line x1="104" x2="156" y1="${y(l)}" y2="${y(l)}" stroke="var(--line)" stroke-width="2.4"/>`);
+    o.push(`<text x="0" y="${y(0)+26}" font-size="132" font-family="Noto Music,serif" fill="var(--ink)">𝄞</text>`);
+    if(SH[n.m%12])o.push(`<text x="92" y="${y(s)+14}" font-size="40" fill="var(--ink)">♯</text>`);
+    o.push(`<ellipse cx="130" cy="${y(s)}" rx="16" ry="11.5" transform="rotate(-20 130 ${y(s)})" fill="var(--ink)"/>`);
+    el.innerHTML=`<svg viewBox="0 0 200 200" role="img" aria-label="Neste note på notelinjene">${o.join('')}</svg>`;
+  }else{
+    const lb=label(n.m),long=lb.length>2;
+    el.innerHTML=`<svg viewBox="0 0 200 200" role="img" aria-label="Neste tangent ${esc(lb)}"><circle cx="100" cy="100" r="92" fill="${col(n.m)}"/>`
+     +`<text x="100" y="${long?118:136}" text-anchor="middle" font-size="${long?56:110}" font-weight="800" fill="${txtc(n.m)}">${esc(lb)}</text>`
+     +(S.level==='1'&&!long?`<text x="100" y="178" text-anchor="middle" font-size="26" font-weight="700" fill="${txtc(n.m)}" opacity=".85">${nm(n.m)}</text>`:'')+`</svg>`;
+  }
+}
+
+/* ---------- oppdatering ---------- */
+function say(t,cls='',sub=''){const s=$('say');s.textContent=t;s.className='say '+cls;$('subsay').textContent=sub}
+function prompt(){
+  const n=notes[pos];if(!n)return;
+  const t=tan(n.m);
+  if(S.level==='3')say('Spill noten',' ',n.w?`Teksten her: «${n.w}»`:'');
+  else say(t>0?`Spill ${t}`:t===0?'Spill stjerne-tangenten':`Spill ${nm(n.m)}`,'',n.w?`Teksten her: «${n.w}»`:'');
+}
+function update(scroll=true){
+  document.querySelectorAll('[data-i]').forEach(e=>{const i=+e.dataset.i;e.classList.toggle('cur',i===pos);e.classList.toggle('done',i<pos)});
+  document.querySelectorAll('#kb .k').forEach(k=>k.classList.toggle('tgt',S.level!=='3'&&S.kbHint&&notes[pos]&&+k.dataset.m===notes[pos].m));
+  $('bar').style.width=(notes.length?pos/notes.length*100:0)+'%';
+  $('pos').textContent=notes.length?`Note ${Math.min(pos+1,notes.length)} av ${notes.length}`:'';
+  renderBig();
+  if(scroll){const c=$('sheet').querySelector('.nums [data-i="'+pos+'"]')||$('sheet').querySelector('.staff [data-i="'+pos+'"]');
+    const line=c&&c.closest('.line');if(line){const sh=$('sheet'),top=line.offsetTop-sh.offsetTop-12;if(top<sh.scrollTop||top>sh.scrollTop+sh.clientHeight-line.offsetHeight-20)sh.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+}
+function load(id){
+  song=all().find(s=>s.id===id)||BUILTIN[1];S.cur=song.id;save();
+  notes=song.lines.flat();pos=0;stopDemo();
+  $('title').firstChild.textContent=song.t;
+  renderSheet();renderKb();update();prompt();
+  if(!mic)say('Trykk «Lytt til pianoet»','','Så hører appen når du spiller riktig tone. Du kan også trykke på tangentene over notene.');
+}
+function setLevel(l){S.level=l;save();$('sheet').className='sheet L'+l;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));update(false);prompt()}
+
+/* ---------- spill-logikk ---------- */
+function matches(m,t){return m===t||(S.oct&&(m-t)%12===0&&Math.abs(m-t)<=12)}
+function played(m){
+  const n=notes[pos];if(!n)return false;
+  if(matches(m,n.m)){
+    pos++;
+    if(pos>=notes.length){update();finish();return true}
+    update();prompt();
+    const s=$('say');s.classList.add('ok');$('subsay').textContent='Riktig!'+(notes[pos].w?`  Teksten her: «${notes[pos].w}»`:'');
+    return true;
+  }
+  const t=tan(m),lb=t>0?String(t):t===0?'stjernen':nm(m);
+  say(`Det var ${lb}`,'bad',m<n.m?'Prøv litt lenger til høyre (lysere tone).':'Prøv litt lenger til venstre (mørkere tone).');
+  setTimeout(()=>{if($('say').classList.contains('bad'))prompt()},2200);
+  return false;
+}
+function finish(){
+  $('finTxt').textContent=`Du spilte hele «${song.t}».`;$('fin').classList.add('open');
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){const c=$('conf'),cs=['C','D','E','F','G','A','H'];
+    c.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:var(--${cs[i%7]});animation-delay:${Math.random()*.8}s"></i>`).join('');
+    setTimeout(()=>c.innerHTML='',3500)}
+}
+
+/* ---------- lyd ut ---------- */
+let ac=null;
+function actx(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;ac=new A()}if(ac.state==='suspended')ac.resume();return ac}
+function tone(m,when=0,dur=.8){
+  const c=actx(),o=c.currentTime+when,f=440*2**((m-69)/12),len=Math.max(.7,dur),g=c.createGain();
+  g.connect(c.destination);g.gain.setValueAtTime(0,o);g.gain.linearRampToValueAtTime(.32,o+.012);g.gain.exponentialRampToValueAtTime(.001,o+len);
+  for(const[h,a]of[[1,1],[2,.35],[3,.12],[4,.05]]){const os=c.createOscillator(),gg=c.createGain();os.type='sine';os.frequency.value=f*h;gg.gain.value=a;os.connect(gg).connect(g);os.start(o);os.stop(o+len+.05)}
+  busyUntil=Math.max(busyUntil,performance.now()+(when+len)*1000+150);
+}
+function stopDemo(){if(demoTimer){demoTimer.forEach(clearTimeout);demoTimer=null;$('demo').textContent='Spill sangen for meg'}}
+function demo(){
+  if(demoTimer){stopDemo();pos=0;update();prompt();return}
+  const beat=.55;let t=0;demoTimer=[];$('demo').textContent='Stopp';
+  notes.forEach((n,i)=>{tone(n.m,t,n.d*beat);demoTimer.push(setTimeout(()=>{pos=i;update();say('Hør og se','', n.w?`«${n.w}»`:'')},t*1000));t+=n.d*beat});
+  demoTimer.push(setTimeout(()=>{demoTimer=null;$('demo').textContent='Spill sangen for meg';pos=0;update();prompt()},t*1000+400));
+}
+
+/* ---------- mikrofon og tonegjenkjenning (YIN) ---------- */
+let mic=null,an=null,buf=null,yd=null,raf=0;
+let holdUntil=0,nf=.002,cand=-1,stab=0,armed=true,lastM=-1,peak=0,low=1,dipped=false,silent=0,wrongShown=-1;
+function yin(b,sr){
+  const W=b.length>>1,tMin=Math.floor(sr/1600),tMax=Math.min(W-2,Math.floor(sr/55));
+  if(!yd||yd.length<tMax+2)yd=new Float32Array(tMax+2);
+  const d=yd;let run=0;d[0]=1;
+  for(let t=1;t<=tMax+1;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}run+=s;d[t]=run?s*t/run:1}
+  let t=tMin;for(;t<=tMax;t++)if(d[t]<.15){while(t<tMax&&d[t+1]<d[t])t++;break}
+  if(t>tMax)return null;
+  const a=d[t-1],c=d[t],e=d[t+1],den=a+e-2*c,sh=den?(a-e)/(2*den):0;
+  return{f:sr/(t+sh),q:1-c};
+}
+function tick(){
+  raf=requestAnimationFrame(tick);
+  an.getFloatTimeDomainData(buf);
+  let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];const rms=Math.sqrt(s/buf.length);
+  $('lvl').style.width=Math.min(100,rms*900)+'%';
+  if(performance.now()<busyUntil||demoTimer){cand=-1;stab=0;armed=false;peak=0;low=1;dipped=false;return}
+  if(rms<nf*2.5)nf=nf*.97+rms*.03;
+  const thr=Math.max(.0035,nf*3);
+  if(!armed){peak=Math.max(peak,rms);if(rms<peak*.6){dipped=true;low=Math.min(low,rms)}
+    if(dipped&&rms>low*1.4&&rms>thr){armed=true;cand=-1;stab=0;holdUntil=performance.now()+110}}
+  if(rms<thr){if(++silent>4){armed=true;lastM=-1}cand=-1;stab=0;return}
+  silent=0;
+  if(performance.now()<holdUntil){cand=-1;stab=0;return} // vent til hele analysevinduet er etter anslaget
+  const r=yin(buf,ac.sampleRate);if(!r||r.q<.8){stab=0;return}
+  const m=Math.round(69+12*Math.log2(r.f/440));
+  if(m===cand)stab++;else{cand=m;stab=1}
+  if(stab<2)return;
+  if(!armed&&m!==lastM&&!matches(m,lastM)&&stab>=3)armed=true;
+  if(!armed)return;
+  const n=notes[pos];if(!n)return;
+  if(matches(m,n.m)){played(m);armed=false;lastM=m;peak=rms;low=rms;dipped=false;wrongShown=-1}
+  else if(stab>=5&&m!==wrongShown){wrongShown=m;played(m)}
+}
+async function toggleMic(){
+  if(mic){cancelAnimationFrame(raf);mic.getTracks().forEach(t=>t.stop());mic=null;$('mic').classList.remove('on');$('mic').setAttribute('aria-pressed','false');$('mic').textContent='Lytt til pianoet';say('Mikrofonen er av','', 'Trykk på tangentene på skjermen, eller slå på lytting igjen.');return}
+  const c=actx();
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');
+    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){
+    say('Fikk ikke bruke mikrofonen','bad',location.protocol!=='https:'&&location.hostname!=='localhost'?'Appen må åpnes fra en https-adresse for å kunne lytte.':'Gi Safari lov til mikrofonen (aA-menyen i adressefeltet, Innstillinger for nettsted). På denne siden kan du trykke på tangentene på skjermen i stedet.');
+    mic=null;return}
+  const src=c.createMediaStreamSource(mic);an=c.createAnalyser();an.fftSize=4096;buf=new Float32Array(an.fftSize);src.connect(an);
+  $('mic').classList.add('on');$('mic').setAttribute('aria-pressed','true');$('mic').textContent='Lytter';
+  armed=true;lastM=-1;prompt();tick();
+}
+
+/* ---------- opplasting ---------- */
+function parseKey(k){
+  if(/^\d+$/.test(k)){const n=+k;return n<TAN.length?TAN[n]:null}
+  if(k==='☆'||k==='*')return 60;
+  const r=/^([CDEFGAHB])(iss|is|ess|es|#|b)?(\d)?$/i.exec(k);if(!r)return null;
+  const L=r[1].toUpperCase();let pc={C:0,D:2,E:4,F:5,G:7,A:9,H:11,B:10}[L];const acc=(r[2]||'').toLowerCase();
+  if(['is','iss','#'].includes(acc))pc++;else if(acc)pc--;
+  const oct=r[3]!=null?+r[3]:(L==='C'&&!acc?5:4);return(oct+1)*12+pc;
+}
+function parseText(src){
+  const lines=[];
+  for(const raw of src.split(/\n|\|/)){const toks=raw.trim().split(/\s+/).filter(Boolean);if(!toks.length)continue;
+    lines.push(toks.map(t=>{const[k,d,...w]=t.split(':'),m=parseKey(k);if(m==null)throw new Error(`Forstår ikke «${t}». Bruk tall 1–11 eller notenavn.`);
+      return{m,d:d?parseFloat(d.replace(',','.'))||1:1,w:w.join(':')}}))}
+  if(!lines.length)throw new Error('Skriv minst én note.');
+  return lines;
+}
+function midiOf(p){const STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};const st=p.querySelector('step')?.textContent.trim();
+  return(+p.querySelector('octave').textContent+1)*12+STEP[st]+Math.round(+(p.querySelector('alter')?.textContent||0))}
+function parseXML(xml,fname){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  if(doc.querySelector('parsererror'))throw new Error('Filen er ikke gyldig MusicXML.');
+  if(doc.querySelector('score-timewise'))throw new Error('Denne MusicXML-varianten (timewise) støttes ikke. Eksporter som vanlig MusicXML.');
+  const part=doc.querySelector('part');if(!part)throw new Error('Fant ingen noter i filen.');
+  const title=(doc.querySelector('work-title')?.textContent||doc.querySelector('movement-title')?.textContent||fname.replace(/\.[^.]+$/,'')).trim();
+  let div=1,voice=null,lines=[],cur=[],beats=0,last=null;
+  for(const meas of part.children){if(meas.tagName!=='measure')continue;
+    for(const el of meas.children){
+      if(el.tagName==='attributes'){const d=el.querySelector('divisions');if(d)div=+d.textContent||1}
+      if(el.tagName!=='note'||el.querySelector('grace'))continue;
+      const st=el.querySelector('staff');if(st&&st.textContent.trim()!=='1')continue;
+      const v=el.querySelector('voice')?.textContent.trim()||'1';if(voice==null)voice=v;if(v!==voice)continue;
+      const dur=(+(el.querySelector('duration')?.textContent)||0)/div,pitch=el.querySelector('pitch');
+      if(el.querySelector('chord')){if(pitch&&last){const m=midiOf(pitch);if(m>last.m)last.m=m}continue}
+      if(!pitch){last=null;beats+=dur;continue}
+      const m=midiOf(pitch);
+      if([...el.querySelectorAll('tie')].some(t=>t.getAttribute('type')==='stop')&&last&&last.m===m){last.d+=dur;beats+=dur;continue}
+      last={m,d:Math.round((dur||1)*4)/4||.25,w:(el.querySelector('lyric text')?.textContent||'').trim()};cur.push(last);beats+=dur;
+    }
+    if(beats>=8&&cur.length){lines.push(cur);cur=[];beats=0}
+  }
+  if(cur.length)lines.push(cur);
+  if(!lines.length)throw new Error('Fant ingen noter i første stemme.');
+  // flytt hele oktaver så flest mulig noter havner på tangent 1–11
+  const ms=lines.flat().map(n=>n.m);let best=0,bc=-1;
+  for(const sh of[0,-12,12,-24,24]){const c=ms.filter(m=>tan(m+sh)>0).length;if(c>bc){bc=c;best=sh}}
+  if(best)lines.forEach(l=>l.forEach(n=>n.m+=best));
+  return{t:title||'Ny sang',lines,sub:best?`Lastet opp · flyttet ${Math.abs(best/12)} oktav ${best>0?'opp':'ned'}`:'Lastet opp'};
+}
+async function unzipMxl(ab){
+  const dv=new DataView(ab),u8=new Uint8Array(ab),dec=new TextDecoder();
+  let e=ab.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('Ugyldig .mxl-fil.');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+  for(let i=0;i<n;i++){const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    files[dec.decode(u8.subarray(p+46,p+46+nl))]={method,csize,off};p+=46+nl+xl+cl}
+  const get=async name=>{const f=files[name];if(!f)return null;const ln=dv.getUint16(f.off+26,true),lx=dv.getUint16(f.off+28,true),data=u8.subarray(f.off+30+ln+lx,f.off+30+ln+lx+f.csize);
+    if(f.method===0)return dec.decode(data);
+    if(typeof DecompressionStream==='undefined')throw new Error('Denne nettleseren kan ikke pakke opp .mxl. Eksporter som .musicxml i stedet.');
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  const c=await get('META-INF/container.xml');let root=c&&/full-path="([^"]+)"/.exec(c)?.[1];
+  if(!root)root=Object.keys(files).find(k=>/\.(xml|musicxml)$/i.test(k)&&!k.startsWith('META-INF'));
+  const x=root&&await get(root);if(!x)throw new Error('Fant ikke noter i .mxl-filen.');return x;
+}
+function addSong(s){s.id='u'+Date.now().toString(36);S.songs.push(s);save();renderList();load(s.id);$('songs').classList.remove('open')}
+async function onFile(f){
+  $('err').textContent='';
+  try{const nm2=f.name.toLowerCase();let s;
+    if(nm2.endsWith('.mxl'))s=parseXML(await unzipMxl(await f.arrayBuffer()),f.name);
+    else{const t=await f.text();s=/^\s*</.test(t)?parseXML(t,f.name):{t:f.name.replace(/\.[^.]+$/,''),sub:'Lastet opp',lines:parseText(t)}}
+    addSong(s)}
+  catch(e){$('err').textContent=e.message||'Klarte ikke å lese filen.'}
+}
+
+/* ---------- sangliste ---------- */
+function renderList(){
+  $('list').innerHTML=all().map(s=>{const f=s.lines.flat();
+    return `<div class="cw"><button class="card" data-id="${esc(s.id)}" aria-current="${s.id===S.cur}" style="--c:${col(f[0].m)}"><b>${esc(s.t)}</b><span>${esc(s.sub||'')} · ${f.length} noter</span>`
+     +`<span class="dots">${f.slice(0,16).map(n=>`<i style="background:${col(n.m)}"></i>`).join('')}</span></button>`
+     +(s.id[0]==='u'?`<button class="del" data-del="${esc(s.id)}" aria-label="Slett ${esc(s.t)}">Slett</button>`:'')+'</div>'}).join('');
+}
+
+/* ---------- hendelser ---------- */
+$('mic').addEventListener('click',toggleMic);
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setLevel(b.dataset.l)));
+$('back').addEventListener('click',()=>{stopDemo();if(pos>0)pos--;update();prompt()});
+$('skip').addEventListener('click',()=>{stopDemo();if(pos<notes.length-1){pos++;update();prompt()}});
+$('restart').addEventListener('click',()=>{stopDemo();pos=0;update();prompt()});
+$('hear').addEventListener('click',()=>{const n=notes[pos];if(n)tone(n.m)});
+$('demo').addEventListener('click',demo);
+$('sheet').addEventListener('click',e=>{const g=e.target.closest('[data-i]');if(g){stopDemo();pos=+g.dataset.i;update(false);prompt()}});
+$('kb').addEventListener('pointerdown',e=>{const k=e.target.closest('.k');if(!k)return;e.preventDefault();const m=+k.dataset.m;
+  k.classList.add('press');setTimeout(()=>k.classList.remove('press'),180);tone(m);if(!demoTimer)played(m)});
+$('songsBtn').addEventListener('click',()=>{renderList();$('songs').classList.add('open')});
+$('closeSongs').addEventListener('click',()=>$('songs').classList.remove('open'));
+$('songs').addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');if(d){e.stopPropagation();S.songs=S.songs.filter(s=>s.id!==d.dataset.del);save();if(S.cur===d.dataset.del)load('mikkel');renderList();return}
+  const c=e.target.closest('.card');if(c){load(c.dataset.id);$('songs').classList.remove('open');return}
+  if(e.target===$('songs'))$('songs').classList.remove('open')});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)onFile(f);e.target.value=''});
+$('saveTxt').addEventListener('click',()=>{$('err').textContent='';
+  try{addSong({t:$('name').value.trim()||'Min sang',sub:'Skrevet inn',lines:parseText($('txt').value)});$('txt').value='';$('name').value=''}
+  catch(e){$('err').textContent=e.message}});
+$('oct').checked=S.oct;$('kbHint').checked=S.kbHint;
+$('oct').addEventListener('change',e=>{S.oct=e.target.checked;save()});
+$('kbHint').addEventListener('change',e=>{S.kbHint=e.target.checked;save();update(false)});
+$('again').addEventListener('click',()=>{$('fin').classList.remove('open');pos=0;update();prompt()});
+$('pick').addEventListener('click',()=>{$('fin').classList.remove('open');renderList();$('songs').classList.add('open')});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('songs').classList.remove('open');$('fin').classList.remove('open')}});
+
+setLevel(S.level);load(S.cur);
+window.__tp={yin,parseXML,parseText,played,get pos(){return pos},get notes(){return notes}};
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#name,#txt').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
