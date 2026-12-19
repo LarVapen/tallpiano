@@ -162,6 +162,58 @@ const colPg=(c,i)=>pg(c[1],'FARGELEGG',PAL[(i+5)%6],'FARGELEGG BILDET AKKURAT SO
 const f1=COL.filter(c=>c[2]===1).map(colPg),f2=COL.filter(c=>c[2]===2).map(colPg);
 const f3=['TEGN DEG SELV','TEGN FAMILIEN DIN','TEGN FAVORITTDYRET DITT','TEGN NOE SOM FLYR','TEGN EN DRØM','TEGN HVA DU VIL'].map((t,i)=>pg(t,'TEGN',PAL[(i+5)%6],'HER BESTEMMER DU ALT SELV!',[draw(t)]));
 
+
+/* ================= MINI (4–5 ÅR) – Robo leser oppgaven høyt ================= */
+const re=(n,a,b)=>[A[n][0],A[n][1].split(a).join(b)];
+A.bsirkel=re('sirkel','#ff6f5e','#46beea');A.gfirkant=re('firkant','#46beea','#4fbc67');A.gtrekant=re('trekant','#ffc02e','#4fbc67');A.lstjerne=re('stjerne','#ffc02e','#8c7be6');A.rektangel=['-22 -22 44 44','<rect x="-19" y="-11" width="38" height="22" rx="1.5" fill="#8c7be6" stroke="#2c2c46" stroke-width="2"/>'];
+Object.assign(W,{sirkel:'SIRKEL',firkant:'FIRKANT',trekant:'TREKANT',rektangel:'REKTANGEL'});
+const siz=(n,s)=>`<span class="siz" style="--z:${s}">${pic(n)}</span>`;
+const prow=l=>`<div class="pat">${l.map(n=>pic(n)).join('')}<b class="sp">?</b></div>`;
+const cnt=(n,k,o)=>P(objs(n,k,1),o.map(String),o.indexOf(k));
+const bsp=n=>[`${pic(n)}<span>${W[n]}</span>`,W[n].toLowerCase()];
+const scene='<svg class="scene" viewBox="0 0 300 190"><rect width="300" height="190" rx="14" fill="#def3e2"/><g fill="#fff" stroke="#2c2c46" stroke-width="3" stroke-linejoin="round"><circle cx="42" cy="40" r="22"/><rect x="92" y="84" width="84" height="84"/><path d="M84 84L134 30L184 84z"/><rect x="119" y="110" width="30" height="30"/><path d="M222 100L194 168H250z"/><path d="M266 112L242 168H290z"/><circle cx="232" cy="48" r="20"/></g></svg>';
+const tm=[
+pg('TELL TIL 3','TELL','teal','TELL TINGENE. FARGELEGG EN RUTE FOR HVER TING.',[['eple1',1],['stjerne',2],['ball',3]].map(([p,n])=>({k:'ten',n,m:5,h:objs(p,n)}))),
+pg('TALLENE 1 TIL 5','TALL','coral','DETTE ER TALLENE. TRYKK PÅ DEM OG TELL PRIKKENE.',[{k:'listen',big:1,c:['én','to','tre','fire','fem'].map((w,i)=>[`<b>${i+1}</b>${dice(i+1)}`,w])}]),
+pg('TELL TIL 5','TELL','sky','TELL TINGENE. TRYKK PÅ TALLET SOM PASSER.',[cnt('eple1',4,[3,4,5]),cnt('fisk1',2,[1,2,3]),cnt('stjerne',5,[4,5,6]),cnt('blomst1',3,[2,3,4])]),
+pg('HVOR MANGE PRIKKER?','SE','purple','SE PÅ TERNINGEN. HVOR MANGE PRIKKER? TRYKK PÅ TALLET.',[[2,[1,2,3]],[5,[4,5,6]],[3,[2,3,4]],[4,[3,4,5]]].map(([n,o])=>P(dice(n),o.map(String),o.indexOf(n)))),
+pg('FLEST','SE','orange','TRYKK PÅ GRUPPEN MED FLEST TING.',[['eple1',2,4],['stjerne',5,3],['ball',3,4]].map(([p,a,b])=>P('',[objs(p,a),objs(p,b)],a>b?0:1,{big:1}))),
+pg('LIKE MANGE','SE','green','TEGN STREK MELLOM GRUPPENE MED LIKE MANGE.',[match([['eple1',2],['stjerne',4],['ball',3]].map(x=>objs(...x)),[['blomst1',3],['fisk1',2],['ballong',4]].map(x=>objs(...x)),[1,2,0])]),
+pg('HVA MANGLER?','TALL','teal','HVILKET TALL MANGLER? SI DET OG SKRIV DET.',[F(chain([1,2,3,null,5]),4),F(chain([null,2,3,4]),1),F(chain([2,3,4,null]),5)]),
+pg('TELL TIL 10','TELL','coral','TELL TINGENE OPP TIL 10. TRYKK PÅ TALLET SOM PASSER.',[cnt('eple1',7,[6,7,8]),cnt('stjerne',10,[9,10,8]),cnt('ball',8,[7,8,9])]),
+pg('PRIKK TIL PRIKK','TEGN','sky','TRYKK PÅ PRIKKENE FRA 1 TIL 10. HVA BLIR DET?',[{k:'prikk',p:R(10,i=>{const a=Math.PI/2-i*Math.PI/5,r=i%2?42:100;return[Math.round(120+r*Math.cos(a)),Math.round(120-r*Math.sin(a))]}),n:'EN STJERNE!'}]),
+pg('SPOR TALLENE','SKRIV','purple','KJØR FINGEREN OVER TALLENE. START PÅ DEN GRØNNE PRIKKEN.',[...'12345'].map(t=>trace(t))),
+pg('FORMER','SE','orange','DETTE ER FORMENE. TRYKK PÅ DEM OG SI NAVNET.',[{k:'listen',big:1,c:['sirkel','firkant','trekant','rektangel'].map(bsp)}]),
+pg('TELL FORMENE','TELL','green','HVOR MANGE AV HVER FORM? TELL OG SKRIV TALLET.',[F(scene+`<div class="te">${['sirkel','firkant','trekant'].map((n,i)=>`<label>${pic(n)}{${i}}</label>`).join('')}</div>`,[2,2,3])]),
+pg('MØNSTER','SE','teal','HVA KOMMER ETTER? TRYKK PÅ DEN SOM MANGLER.',[[['sirkel','firkant'],0],[['gtrekant','stjerne'],0],[['lstjerne','hjerte'],0]].map(([[a,b],i])=>P(prow([a,b,a,b]),[pic(b),pic(a)],1))),
+pg('STOR OG LITEN','SE','coral','TRYKK PÅ DEN STØRSTE TINGEN.',[['stjerne',[16,30,22]],['sirkel',[34,20,26]],['hjerte',[22,30,16]]].map(([n,z])=>P('',z.map(v=>siz(n,v)),z.indexOf(Math.max(...z)),{big:1}))),
+pg('TEGN OG TELL','TEGN','sky','TEGN SÅ MANGE PRIKKER SOM TALLET VISER.',[3,5,2,4].map(n=>({k:'ten',n}))),
+pg('LAG DITT EGET','TEGN','purple','NÅ BESTEMMER DU! TEGN TING OG TELL DEM SAMMEN.',[draw('TEGN TING DU LIKER – OG TELL HVOR MANGE'),trace('',{h:'SKRIV TALLENE DU KAN'})])];
+
+const ph=n=>`<span class="mini2">${pic(n)}</span>`;
+const bm=[
+pg('PAR SOM PASSER','SE','teal','TEGN STREK MELLOM BILDENE SOM ER LIKE.',[match(['sol','katt','fisk'].map(n=>pic(n)),['katt','fisk','sol'].map(n=>pic(n)),[2,0,1])]),
+pg('SPOR STREKEN','SPOR','sky','KJØR FINGEREN LANGS PRIKKENE. START PÅ DEN GRØNNE.',[['mus','ost','rett'],['fisk','baat','bolge'],['bil','tre','sikk']].map(([a,b,w])=>trace('',{path:w,h:ph(a)+'→'+ph(b),say:`Hjelp ${W[a].toLowerCase()} fram til ${W[b].toLowerCase()}. Kjør fingeren langs prikkene.`}))),
+pg('HVA KOMMER ETTER?','SE','purple','HVA KOMMER ETTER? TRYKK PÅ DEN SOM MANGLER.',[['sirkel','bsirkel'],['gfirkant','trekant'],['lstjerne','hjerte']].map(([a,b],i)=>i%2?P(prow([a,b,a,b]),[pic(b),pic(a)],1):P(prow([a,b,a,b]),[pic(a),pic(b)],0))),
+pg('HVA PASSER IKKE?','SE','orange','TRYKK PÅ DET SOM IKKE PASSER.',[[['sol','sol','maane','sol'],2],[['fisk','fisk','fisk','baat'],3],[['eple','ball','eple','eple'],1]].map(([l,a])=>P('',l.map(n=>pic(n)),a,{big:1}))),
+pg('HVA RIMER?','LYTT','teal','HVILKE BILDER RIMER? TEGN STREK MELLOM DEM.',[match(['katt','mus','is'].map(wcard),['hus','gris','hatt'].map(wcard),[2,0,1])],'KATT OG HATT RIMER – DE SLUTTER LIKT.'),
+pg('KLAPP ORDET','LYTT','coral','KLAPP ORDET. HVOR MANGE KLAPP BLE DET?',[['sol',1],['kake',2],['bil',1],['eple',2],['maane',2],['ball',1]].map(([n,a])=>P(sayPic(n)+`<p class="wd">${W[n]}</p>`,['<span class="kl"><i></i></span>','<span class="kl"><i></i><i></i></span>'],a-1,{say:`${W[n].toLowerCase()}. Klapp ordet. Hvor mange klapp ble det?`})),pic('kake')+'KA–KE = 2 KLAPP = 2 PRIKKER.'),
+pg('SPOR MØNSTER','SPOR','sky','KJØR FINGEREN OVER MØNSTERET.',['pinner','bolge','sikk','buer'].map(w=>trace('',{path:w}))),
+pg('STARTER LIKT?','LYTT','purple','HVA STARTER PÅ SAMME LYD? TRYKK PÅ DET RIKTIGE.',[['mus',['sol','maane','katt']],['bil',['hus','baat','eple']],['kake',['tre','katt','is']]].map(([n,o])=>P(sayPic(n),o.map(x=>pic(x)),1,{say:`Hva starter likt som ${W[n].toLowerCase()}? Er det ${o.map(x=>W[x].toLowerCase()).join(', ')}?`})),'MUS OG MÅNE STARTER LIKT – MMM.'),
+pg('STARTER PÅ B','LYTT','coral','SI BBB. TRYKK PÅ ALT SOM STARTER PÅ B-LYDEN.',[{k:'multi',t:'B',ps:['bil','sol','baat','katt','ball','eple']}]),
+pg('FINN ALLE S','SE','teal','FINN BOKSTAVEN S. TRYKK PÅ ALLE DU SER!',[{k:'multi',t:'S',l:'SAMSOTSEASOSRSIESAOSSOMST'}]),
+pg('LIKE BOKSTAVER','SE','orange','TEGN STREK MELLOM BOKSTAVENE SOM ER LIKE.',[match([...'AMSO'],[...'SOAM'],[2,3,0,1])]),
+pg('SPOR BOKSTAVER','SPOR','purple','KJØR FINGEREN OVER BOKSTAVENE. START PÅ PRIKKEN.',[...'LOIS'].map(t=>trace(t))),
+pg('NAVNET DITT','TEGN','coral','HVILKEN BOKSTAV STARTER NAVNET DITT MED? TEGN DEN STOR!',[draw('TEGN BOKSTAVEN DIN STOR')]),
+pg('BILDE OG BOKSTAV','LYTT','teal','SI ORDET. HVILKEN BOKSTAV STARTER DET PÅ? TEGN STREK.',[match(['sol','maane','ball','fisk'].map(wcard),[...'FSMB'],[1,2,3,0])]),
+pg('TEGN OG KLAPP','TEGN','purple','TEGN NOE DU LIKER. SI ORDET OG KLAPP DET!',[draw('TEGN NOE DU LIKER')]),
+pg('LAG DITT EGET','TEGN','coral','NÅ BESTEMMER DU! TEGN AKKURAT DET DU VIL.',[draw('TEGN HVA DU VIL'),trace('',{h:'SKRIV NAVNET DITT'})])];
+
+const FAM=[['RETTE STREKER','LIT'],['FLERE RETTE STREKER','HEF'],['RUNDE BOKSTAVER','OCGS'],['BUER','UJ'],['STREK OG BUE','DPBR'],['SKRÅSTREKER','AVM'],['FLERE SKRÅSTREKER','NKY'],['DE VANSKELIGE','WXZQ'],['DE NORSKE','ÆØÅ']];
+const bn=FAM.map(([t,l],i)=>pg(t,'SKRIV',PAL[i%6],'START PÅ DEN GRØNNE PRIKKEN OG FØLG PILEN. SKRIV SÅ SELV!',[...l].map(x=>trace(x)))).concat([
+ pg('SKRIV ORD','SKRIV','orange','SPOR ORDET. SKRIV DET SÅ SELV.',['SOL','IS','MUS'].map(w=>trace(w,{h:ph({SOL:'sol',IS:'is',MUS:'mus'}[w])}))),
+ pg('NAVNET MITT','SKRIV','purple','NÅ KAN DU SKRIVE NAVNET DITT!',[trace('',{h:'SKRIV NAVNET DITT'}),draw('TEGN DEG SELV')])]);
+
 window.BOOKS=[
 {id:'t1',ser:'tall',n:'TALLREISEN',s:'TALL TIL 10 OG LITT TIL',ic:['5','3','9'],pages:t1,dip:'SOM HAR FULLFØRT HELE TALLREISEN'},
 {id:'t2',ser:'tall',n:'PLUSS OG MINUS',s:'HEFTE 2',ic:['+','−','='],pages:t2,dip:'SOM KAN MANGE LURE REGNETRIKS'},
@@ -176,10 +228,13 @@ window.BOOKS=[
 {id:'b2',ser:'bok',n:'ORD OG SETNINGER',s:'HEFTE 2',ic:['or','d','.'],pages:b2,dip:'SOM KAN LESE OG SKRIVE ORD OG HELE SETNINGER'},
 {id:'k1',ser:'bok',n:'KRYSSORD OG ORDLEK',s:'BILDEKRYSSORD OG ORDSØK',ic:['K','R','Y'],pages:k1,dip:'SOM HAR LØST KRYSSORD, ORDSØK OG ORDGÅTER'},
 {id:'k2',ser:'bok',n:'STORE KRYSSORD',s:'7–9 ORD I HVERT',ic:['@hund','S','@fly'],pages:k2,dip:'SOM HAR LØST 16 STORE KRYSSORD'},
+{id:'tm',ser:'mini',n:'TELLE OG TALL',s:'TALLREISEN MINI',ic:['1','2','3'],pages:tm,les:1,dip:'SOM KAN TELLE, SE MENGDER OG KJENNE TALLENE'},
+{id:'bm',ser:'mini',n:'LYDER OG BOKSTAVER',s:'BOKSTAVREISEN MINI',ic:['@sol','S','@mus'],pages:bm,les:1,dip:'SOM HAR LEKT MED LYDER OG MØTT SINE FØRSTE BOKSTAVER'},
+{id:'bn',ser:'mini',n:'SKRIVE BOKSTAVENE',s:'BOKSTAVREISEN MINI 2',ic:['L','O','Å'],pages:bn,les:1,dip:'SOM KAN SKRIVE BOKSTAVENE FRA A TIL Å'},
 {id:'f1',ser:'farge',n:'FARGEREISEN 1',s:'FEM BILDER',ic:['@sommer'],pages:f1,dip:'SOM HAR FARGELAGT ALLE BILDENE'},
 {id:'f2',ser:'farge',n:'FARGEREISEN 2',s:'ATTEN BILDER',ic:['@katt'],pages:f2,dip:'SOM HAR FARGELAGT 18 BILDER'},
 {id:'f3',ser:'farge',n:'TEGN FRITT',s:'SEKS BLANKE ARK',ic:['@robo'],pages:f3,dip:'SOM HAR TEGNET SEKS EGNE BILDER'}];
 BOOKS.forEach(b=>{if(b.id[0]==='m')b.pages.forEach((p,i)=>{p.x=nutEx;p.xc=i>0})});
-window.SERIES={tall:['TALLREISEN','teal'],bok:['BOKSTAVREISEN','coral'],farge:['FARGEREISEN','purple']};
+window.SERIES={tall:['TALLREISEN','teal'],bok:['BOKSTAVREISEN','coral'],mini:['MINI FOR DE MINSTE','orange'],farge:['FARGEREISEN','purple']};
 window.H={pic,ten,clock,W,R,sayPic};
 })();

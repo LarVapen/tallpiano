@@ -17,7 +17,8 @@ for(const b of BOOKS)for(let pi=0;pi<b.pages.length;pi++){const p=b.pages[pi];fo
    a.forEach((v,i)=>{if(!own||1){$(`.slot[data-i="${i}"]`,task).click()}if(it.pad==='num')[...v].forEach(key);else key(v)});
    if(it.pad==='num')key('go');else if(it.free)$('.acts .btn').click()}
  else if(it.k==='pick'){const o=$$('.opt',task);const w=o.findIndex((_,i)=>i!==it.a);o[w].click();if(isD())wrongOk.push(b.id+pi+ii);o[it.a].click()}
- else if(it.k==='multi')$$('.letters button',task).forEach(x=>x.textContent===it.t&&x.click());
+ else if(it.k==='multi')$$('.letters button',task).forEach((x,i)=>(it.ps?window.H.W[it.ps[i]][0]===it.t:x.textContent===it.t)&&x.click());
+ else if(it.k==='prikk')it.p.forEach((_,i)=>$(`[data-p="${i}"]`,task).dispatchEvent(new MouseEvent('click',{bubbles:true})));
  else if(it.k==='listen'){$$('.lst button',task).forEach(x=>x.click());await new Promise(r=>setTimeout(r,950))}
  else if(it.k==='ten'){$$('.tenb button',task).slice(0,it.n||4).forEach(x=>x.click());$('.acts .btn').click()}
  else if(it.k==='hand'){const s=$('.clock',task),[x,y]=mid(s),r=s.getBoundingClientRect().width*.38,a=it.n*Math.PI/6;s.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x+Math.sin(a)*r,clientY:y-Math.cos(a)*r}));$('.acts .btn').click()}

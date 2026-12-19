@@ -1,6 +1,6 @@
 # Robos hefter
 
-Nettapp for iPad og iPhone der aktivitetsheftene løses digitalt: Tallreisen, Sudoku, Mattenøtter, Bokstavreisen, Kryssord og Fargereisen.
+Nettapp for iPad og iPhone der aktivitetsheftene løses digitalt: Tallreisen, Sudoku, Mattenøtter, Bokstavreisen, Kryssord, Fargereisen og Mini-heftene for de minste.
 
 **Adresse:** https://larvapen.github.io/tallpiano/hefter/
 Åpne i Safari, trykk Del og velg «Legg til på Hjem-skjerm». Etter første åpning virker appen uten nett.
