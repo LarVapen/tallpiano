@@ -23,7 +23,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;
- display:grid;grid-template-rows:auto auto auto 1fr;height:100dvh;
+ display:grid;grid-template-rows:auto auto 1fr auto;height:100dvh;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
@@ -40,6 +40,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 .seg{display:flex;gap:4px;align-items:center}
 .seg span{font-weight:700;font-size:15px;margin-right:4px;color:#c9d2ee}
 #mic.on{background:var(--ok);border-color:var(--ok)}
+.heard{font-weight:700;font-size:15px;color:#c9d2ee;min-width:6em}
 .meter{width:60px;height:8px;border-radius:4px;background:#ffffff33;overflow:hidden;display:none}
 .meter i{display:block;height:100%;width:0;background:#7ee08f}
 #mic.on+.meter{display:block}
@@ -56,8 +57,9 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
 .prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
 @media (max-width:560px){.stage{grid-template-columns:1fr;justify-items:center;text-align:center}.btns{justify-content:center}.prog{margin-inline:auto;width:100%}}
 
-.kbwrap{padding:6px max(3vw,14px) 8px}
-#kb{display:block;width:100%;height:auto;max-height:28vh;touch-action:manipulation}
+.kbwrap{padding:8px max(3vw,14px) 10px;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent);background:var(--bg)}
+.kbwrap.hide{display:none}
+#kb{display:block;width:100%;height:auto;max-height:26vh;touch-action:manipulation}
 #kb text{font-family:"Baloo 2",Nunito,sans-serif;pointer-events:none}
 #kb .w{fill:#fff;stroke:#222;stroke-width:1.5}
 #kb .k.press .w{fill:#d6d6dc}#kb .k.press .b{fill:#444}
@@ -123,7 +125,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
  <div class="seg" role="group" aria-label="Nivå"><span>Nivå</span>
   <button data-l="1" aria-pressed="true">1 Tall</button><button data-l="2" aria-pressed="false">2 Tall + noter</button><button data-l="3" aria-pressed="false">3 Noter</button>
  </div>
- <button id="mic" aria-pressed="false">Lytt til pianoet</button><span class="meter" aria-hidden="true"><i id="lvl"></i></span>
+ <button id="mic" aria-pressed="false">Lytt til pianoet</button><span class="meter" aria-hidden="true"><i id="lvl"></i></span><span class="heard" id="heard" aria-hidden="true"></span>
 </header>
 
 <section class="stage">
@@ -138,13 +140,14 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
    <button id="hear">Hør tonen</button>
    <button id="demo">Spill sangen for meg</button>
    <button id="restart">Start på nytt</button>
+   <button id="kbBtn" aria-pressed="true">Piano på skjermen</button>
   </div>
  </div>
 </section>
 
-<div class="kbwrap"><svg id="kb" role="group" aria-label="Pianotangenter"></svg></div>
-
 <main class="sheet L1" id="sheet"></main>
+
+<div class="kbwrap" id="kbwrap"><svg id="kb" role="group" aria-label="Pianotangenter"></svg></div>
 
 <div class="over" id="songs" role="dialog" aria-modal="true" aria-labelledby="songsH"><div class="panel">
  <div class="top"><h2 id="songsH">Velg sang</h2><button id="closeSongs">Lukk</button></div>
@@ -168,6 +171,7 @@ header button[aria-pressed=true]{background:#fff;color:var(--band)}
  <div class="settings">
   <label><input type="checkbox" id="oct" checked> Godta riktig tone i feil oktav (f.eks. 1 i stedet for 8)</label>
   <label><input type="checkbox" id="kbHint" checked> Vis tangenten som skal spilles på nivå 1 og 2</label>
+  <label>Følsomhet for mikrofonen: lav <input type="range" id="sens" min="1" max="5" step="1" style="width:160px"> høy</label>
  </div>
 </div></div>
 
@@ -216,7 +220,7 @@ const BUILTIN=[
 
 /* ---------- lagring ---------- */
 const KEY='tallpiano-app-v1';
-let S={songs:[],cur:'mikkel',level:'1',oct:true,kbHint:true};
+let S={songs:[],cur:'mikkel',level:'1',oct:true,kbHint:true,sens:4,kbShow:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const all=()=>[...BUILTIN,...S.songs];
@@ -336,7 +340,7 @@ function load(id){
   notes=song.lines.flat();pos=0;stopDemo();
   $('title').firstChild.textContent=song.t;
   renderSheet();renderKb();update();prompt();
-  if(!mic)say('Trykk «Lytt til pianoet»','','Så hører appen når du spiller riktig tone. Du kan også trykke på tangentene over notene.');
+  if(!mic)say('Trykk «Lytt til pianoet»','','Så hører appen når du spiller riktig tone. Du kan også trykke på tangentene under notene.');
 }
 function setLevel(l){S.level=l;save();$('sheet').className='sheet L'+l;
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));update(false);prompt()}
@@ -383,39 +387,57 @@ function demo(){
 
 /* ---------- mikrofon og tonegjenkjenning (YIN) ---------- */
 let mic=null,an=null,buf=null,yd=null,raf=0;
-let holdUntil=0,nf=.002,cand=-1,stab=0,armed=true,lastM=-1,peak=0,low=1,dipped=false,silent=0,wrongShown=-1;
-function yin(b,sr){
-  const W=b.length>>1,tMin=Math.floor(sr/1600),tMax=Math.min(W-2,Math.floor(sr/55));
-  if(!yd||yd.length<tMax+2)yd=new Float32Array(tMax+2);
+let nf=.0005,cand=-1,stab=0,armed=true,lastM=-1,silent=0,wrongShown=-1,tHit=0,hist=[],lastOnset=0,holdUntil=0;
+// følsomhet 1–5: laveste lydnivå som regnes som spilling, og hvor tydelig målnoten må høres
+const SENS=[{g:.006,d:.22},{g:.003,d:.28},{g:.0015,d:.34},{g:.0007,d:.4},{g:.0003,d:.48}];
+const W=2048;
+function yin(b,sr){ // b = nyeste del av lyden, lengde W+tMax+2
+  const tMin=Math.floor(sr/1600),tMax=b.length-W-2;
+  if(!yd||yd.length!==tMax+2)yd=new Float32Array(tMax+2);
   const d=yd;let run=0;d[0]=1;
   for(let t=1;t<=tMax+1;t++){let s=0;for(let i=0;i<W;i++){const x=b[i]-b[i+t];s+=x*x}run+=s;d[t]=run?s*t/run:1}
-  let t=tMin;for(;t<=tMax;t++)if(d[t]<.15){while(t<tMax&&d[t+1]<d[t])t++;break}
+  let t=tMin;for(;t<=tMax;t++)if(d[t]<.2){while(t<tMax&&d[t+1]<d[t])t++;break}
   if(t>tMax)return null;
   const a=d[t-1],c=d[t],e=d[t+1],den=a+e-2*c,sh=den?(a-e)/(2*den):0;
   return{f:sr/(t+sh),q:1-c};
 }
+function dmin(tau,w=.02){ // laveste YIN-verdi rundt en gitt periode
+  const a=Math.max(2,Math.floor(tau*(1-w))),b=Math.min(yd.length-2,Math.ceil(tau*(1+w)));
+  if(a>b)return 1;let mn=1;for(let t=a;t<=b;t++)if(yd[t]<mn)mn=yd[t];return mn}
+function targetScore(m,sr){ // lav verdi = målnoten høres tydelig
+  const tau=sr/(440*2**((m-69)/12));let dt=dmin(tau);
+  if(S.oct)dt=Math.min(dt,dmin(tau/2),tau*2<yd.length-2?dmin(tau*2):1);
+  else if(dmin(tau/2)<dt+.15)return 1; // det som høres er en oktav høyere
+  const nb=Math.min(dmin(tau*1.0595,.015),dmin(tau/1.0595,.015));
+  return dt<nb?dt:1;
+}
+function hit(m){played(m);armed=false;lastM=m;tHit=0;stab=0;cand=-1;wrongShown=-1}
 function tick(){
   raf=requestAnimationFrame(tick);
   an.getFloatTimeDomainData(buf);
-  let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];const rms=Math.sqrt(s/buf.length);
-  $('lvl').style.width=Math.min(100,rms*900)+'%';
-  if(performance.now()<busyUntil||demoTimer){cand=-1;stab=0;armed=false;peak=0;low=1;dipped=false;return}
-  if(rms<nf*2.5)nf=nf*.97+rms*.03;
-  const thr=Math.max(.0035,nf*3);
-  if(!armed){peak=Math.max(peak,rms);if(rms<peak*.6){dipped=true;low=Math.min(low,rms)}
-    if(dipped&&rms>low*1.4&&rms>thr){armed=true;cand=-1;stab=0;holdUntil=performance.now()+110}}
-  if(rms<thr){if(++silent>4){armed=true;lastM=-1}cand=-1;stab=0;return}
+  const N=buf.length,sr=ac.sampleRate;let s=0;for(let i=N-1024;i<N;i++)s+=buf[i]*buf[i];
+  const r1=Math.sqrt(s/1024),now=performance.now();
+  $('lvl').style.width=Math.min(100,Math.sqrt(r1)*220)+'%';
+  if(now<busyUntil||demoTimer){cand=-1;stab=0;tHit=0;armed=false;hist=[];return}
+  if(r1<nf*2.5)nf=nf*.97+r1*.03;
+  const sv=SENS[(S.sens||4)-1],thr=Math.max(sv.g,nf*2);
+  // nytt anslag: lyden stiger brått i forhold til de siste ~80 ms
+  hist.push(r1);if(hist.length>6)hist.shift();
+  if(hist.length>2&&r1>thr&&r1>Math.min(...hist.slice(0,-1))*1.35+thr*.3&&now>lastOnset+90){lastOnset=now;armed=true;holdUntil=now+55;tHit=0;cand=-1;stab=0}
+  if(r1<thr){if(++silent>4){armed=true;lastM=-1}cand=-1;stab=0;tHit=0;return}
   silent=0;
-  if(performance.now()<holdUntil){cand=-1;stab=0;return} // vent til hele analysevinduet er etter anslaget
-  const r=yin(buf,ac.sampleRate);if(!r||r.q<.8){stab=0;return}
+  if(now<holdUntil)return; // vent til analysen bare ser den nye tonen
+  const tMax=Math.min(Math.floor(sr/55),N-W-2),r=yin(buf.subarray(N-W-tMax-2),sr);
+  const n=notes[pos];if(!n)return;
+  // samme tone (eller oktav) som forrige krever et nytt anslag, ellers holder det at tonen høres
+  const may=armed||!matches(n.m,lastM);
+  if(may){if(targetScore(n.m,sr)<sv.d){if(++tHit>=2){hit(n.m);return}}else tHit=0}
+  if(!r||r.q<.75){stab=0;return}
   const m=Math.round(69+12*Math.log2(r.f/440));
   if(m===cand)stab++;else{cand=m;stab=1}
-  if(stab<2)return;
-  if(!armed&&m!==lastM&&!matches(m,lastM)&&stab>=3)armed=true;
-  if(!armed)return;
-  const n=notes[pos];if(!n)return;
-  if(matches(m,n.m)){played(m);armed=false;lastM=m;peak=rms;low=rms;dipped=false;wrongShown=-1}
-  else if(stab>=5&&m!==wrongShown){wrongShown=m;played(m)}
+  $('heard').textContent=stab>=2&&m>=kbRange[0]-12&&m<=kbRange[1]+12?'Hører '+label(m):'';
+  if(may&&stab>=2&&matches(m,n.m)){hit(n.m);return}
+  if(armed&&tHit===0&&stab>=5&&m!==wrongShown&&!matches(m,lastM)&&m>=kbRange[0]&&m<=kbRange[1]){wrongShown=m;played(m)}
 }
 async function toggleMic(){
   if(mic){cancelAnimationFrame(raf);mic.getTracks().forEach(t=>t.stop());mic=null;$('mic').classList.remove('on');$('mic').setAttribute('aria-pressed','false');$('mic').textContent='Lytt til pianoet';say('Mikrofonen er av','', 'Trykk på tangentene på skjermen, eller slå på lytting igjen.');return}
@@ -428,7 +450,7 @@ async function toggleMic(){
     mic=null;return}
   const src=c.createMediaStreamSource(mic);an=c.createAnalyser();an.fftSize=4096;buf=new Float32Array(an.fftSize);src.connect(an);
   $('mic').classList.add('on');$('mic').setAttribute('aria-pressed','true');$('mic').textContent='Lytter';
-  armed=true;lastM=-1;prompt();tick();
+  armed=true;lastM=-1;hist=[];prompt();tick();
 }
 
 /* ---------- opplasting ---------- */
@@ -534,7 +556,10 @@ $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)onFile(f)
 $('saveTxt').addEventListener('click',()=>{$('err').textContent='';
   try{addSong({t:$('name').value.trim()||'Min sang',sub:'Skrevet inn',lines:parseText($('txt').value)});$('txt').value='';$('name').value=''}
   catch(e){$('err').textContent=e.message}});
-$('oct').checked=S.oct;$('kbHint').checked=S.kbHint;
+$('oct').checked=S.oct;$('kbHint').checked=S.kbHint;$('sens').value=S.sens||4;
+$('sens').addEventListener('input',e=>{S.sens=+e.target.value;save()});
+function setKb(v){S.kbShow=v;save();$('kbwrap').classList.toggle('hide',!v);$('kbBtn').setAttribute('aria-pressed',v)}
+$('kbBtn').addEventListener('click',()=>setKb(!S.kbShow));setKb(S.kbShow!==false);
 $('oct').addEventListener('change',e=>{S.oct=e.target.checked;save()});
 $('kbHint').addEventListener('change',e=>{S.kbHint=e.target.checked;save();update(false)});
 $('again').addEventListener('click',()=>{$('fin').classList.remove('open');pos=0;update();prompt()});
