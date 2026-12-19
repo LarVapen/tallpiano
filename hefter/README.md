@@ -19,3 +19,9 @@ Nettapp for iPad og iPhone der aktivitetsheftene løses digitalt: Tallreisen, Su
 - `verktoy/make_art.py` henter bildene ut av PDF-heftene. `verktoy/check.js` regner over fasiten, `verktoy/test.py` løser alle oppgavene på skjermen, og `verktoy/layout.py` finner elementer som ligger oppå hverandre. Kjør alle tre før push.
 
 Skriftene Lilita One, Andika og Baloo 2 er lisensiert under SIL Open Font License 1.1.
+
+## Opplesning
+
+Robo leser fra ferdig innspilte klipp: `lyd.js` kobler tekst til fil i `lyd/`. Stemmen i enheten brukes bare hvis et klipp mangler.
+Når en tekst er ny eller endret: kjør `verktoy/tekster.py` (finner tekster uten klipp) og `verktoy/lag_lyd.py` (spiller inn det som mangler). Uttale rettes i `verktoy/uttale.py`, fart og pauser øverst i `lag_lyd.py`.
+Stemmen er Piper `no_NO-talesyntese-medium`, laget av et datasett fra Språkbanken (CC0).

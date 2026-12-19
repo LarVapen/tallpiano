@@ -27,9 +27,21 @@ const snd=n=>{if(!S.set.lyd)return;try{ac=ac||new (window.AudioContext||window.w
  if(n==='ok'){tone(660,0,.18);tone(880,.1,.3)}else if(n==='no')tone(220,0,.22,.09);else if(n==='fest')[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.4));else tone(520,0,.07,.05)}catch(e){}};
 let voice=null;const pickV=()=>{try{const v=speechSynthesis.getVoices().filter(x=>/^(nb|no)/i.test(x.lang));voice=v.find(x=>/enhanced|premium|nora/i.test(x.name))||v[0]||null}catch(e){}};
 if('speechSynthesis'in window){pickV();speechSynthesis.onvoiceschanged=pickV}
-const speak=t=>{if(!('speechSynthesis'in window))return;const d=document.createElement('div');d.innerHTML=t;let s=d.textContent;
- if(s===s.toUpperCase())s=s.toLowerCase().replace(/\bbbb\b/g,'b b b');s=s.replace(/(\d)\s*\+\s*(\d)/g,'$1 pluss $2').replace(/(\d)\s*[−]\s*(\d)/g,'$1 minus $2').replace(/=/g,' er lik ').replace(/×/g,' ganger ').replace(/(\d)–(\d)/g,'$1 til $2').replace(/…/g,'').replace(/\brobo\b/g,'Robo');
- try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='nb-NO';if(voice)u.voice=voice;u.rate=.88;speechSynthesis.speak(u)}catch(e){}};
+/* Robo leser fra ferdig innspilte klipp (lyd.js + lyd/). Stemmen i enheten brukes bare hvis et klipp mangler. */
+const LYD=window.LYD||{},klipp=new Map();let lt=0,kilde=null;
+const lyd=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running'){const r=ac.resume();if(r&&r.catch)r.catch(()=>{})}return ac};
+['touchend','pointerup','click'].forEach(n=>addEventListener(n,()=>{try{lyd()}catch(e){}},{capture:true,passive:true}));
+const hush=()=>{lt++;if(kilde){kilde.onended=null;try{kilde.stop()}catch(e){}kilde=null}try{speechSynthesis.cancel()}catch(e){}document.body.classList.remove('leser')};
+document.addEventListener('visibilitychange',()=>document.hidden&&hush());
+const hent=f=>{if(!klipp.has(f))klipp.set(f,fetch(`lyd/${f}.mp3`).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()}).then(x=>new Promise((ok,no)=>{const p=lyd().decodeAudioData(x,ok,no);if(p&&p.catch)p.catch(no)})).catch(e=>{klipp.delete(f);throw e}));return klipp.get(f)};
+const reserve=(s,my)=>{if(!('speechSynthesis'in window))return document.body.classList.remove('leser');s=s.toLowerCase().replace(/(\d)\s*\+\s*(\d)/g,'$1 pluss $2').replace(/(\d)\s*[−]\s*(\d)/g,'$1 minus $2').replace(/=/g,' er lik ').replace(/×/g,' ganger ').replace(/(\d)–(\d)/g,'$1 til $2').replace(/…/g,'');
+ setTimeout(()=>{if(my!==lt)return;try{const u=new SpeechSynthesisUtterance(s);u.lang='nb-NO';if(voice)u.voice=voice;u.rate=.75;u.onend=u.onerror=()=>my===lt&&document.body.classList.remove('leser');speechSynthesis.speak(u)}catch(e){}},90)};
+const speak=(t,opp)=>{hush();const my=lt,d=document.createElement('div');d.innerHTML=t;const s=d.textContent.replace(/\s+/g,' ').trim(),f=LYD[s.toLowerCase()];if(window.__sagt)window.__sagt.push([s.toLowerCase(),f||null]);
+ if(opp)document.body.classList.add('leser');if(!f)return reserve(s,my);try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ hent(f).then(b=>{if(my!==lt)return;const a=lyd(),n=a.createBufferSource();n.buffer=b;n.connect(a.destination);n.onended=()=>{if(kilde===n){kilde=null;document.body.classList.remove('leser')}};kilde=n;n.start()}).catch(()=>my===lt&&reserve(s,my))};
+/* Henter alle klippene i bakgrunnen, så opplesningen virker uten nett. */
+const hentAlle=async()=>{try{const c=await caches.open('heftelyd'),vil=new Set(Object.values(LYD).map(f=>new URL(`lyd/${f}.mp3`,location.href).href)),har=new Set();for(const r of await c.keys())vil.has(r.url)?har.add(r.url):await c.delete(r);
+ const ko=[...vil].filter(u=>!har.has(u));await Promise.all([1,2,3,4].map(async()=>{while(ko.length)await c.add(ko.shift()).catch(()=>{})}))}catch(e){}};
 
 /* ---------- småting ---------- */
 const I={back:'<svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -46,7 +58,7 @@ const star=(on)=>`<svg class="star${on?' on':''}" viewBox="0 0 40 40" aria-hidde
 const robo=(b)=>pic(b?'robo':'robohode','robo');
 const goTo=h=>{if(location.hash===h)route();else location.hash=h};
 let token=0,cleanup=[];
-const reset=()=>{token++;cleanup.forEach(f=>f());cleanup=[];over.innerHTML='';try{speechSynthesis.cancel()}catch(e){}};
+const reset=()=>{token++;cleanup.forEach(f=>f());cleanup=[];over.innerHTML='';hush()};
 const on=(t,e,f,o)=>{t.addEventListener(e,f,o);cleanup.push(()=>t.removeEventListener(e,f,o))};
 const COLORS=['teal','coral','purple','sky','orange','green'];
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -84,11 +96,11 @@ const MATTE={t1:1,t2:1,m1:1,m2:1,m3:1};
 function play(b,pi,ii){reset();const p=b.pages[pi],q=pp(b,pi),my=token;document.title=p.t;
  if(ii==null){ii=p.i.findIndex((x,i)=>!q.d[i]);if(ii<0)ii=0}
  S.last[kid().id]=[b.id,pi];save();const it=p.i[ii],n=p.i.length,isDone=!!q.d[ii],kl=MATTE[b.id]&&['fill','nut','pick'].includes(it.k);
- app.innerHTML=`<section class="play ${p.c}"><header class="pbar"><div class="r"><button class="ico" data-back aria-label="Tilbake til heftet">${I.back}</button><h1>${p.t}</h1>${kl?`<button class="ico" data-kladd aria-pressed="false" aria-label="Kladd">${I.pen}</button>`:''}<button class="ico" data-les aria-label="Les høyt">${I.spk}</button></div>
+ app.innerHTML=`<section class="play ${p.c}"><header class="pbar"><div class="r"><button class="ico" data-back aria-label="Tilbake til heftet">${I.back}</button><h1>${p.t}</h1>${kl?`<button class="ico" data-kladd aria-pressed="false" aria-label="Kladd">${I.pen}</button>`:''}</div>
  ${n>1?`<nav class="dots-n${n>9?' many':''}" aria-label="Oppgaver">${p.i.map((x,i)=>`<button data-i="${i}" class="${q.d[i]?'d':''}" ${i===ii?'aria-current="true"':''} aria-label="Oppgave ${i+1}${q.d[i]?', ferdig':''}"><i></i></button>`).join('')}</nav>`:''}</header>
- <main class="stage"><div class="say">${robo()}<p>${p.s}</p></div>${p.x?`<details class="ex" ${ii===0&&!isDone&&!p.xc?'open':''}><summary>SLIK</summary><div class="in">${/^</.test(p.x)?p.x:`<span>${p.x}</span>`}</div></details>`:''}<div class="task"></div></main><footer class="pad"></footer></section>`;
- const root=$('.play'),sayE=$('.say'),say0=p.s;let miss=0,sayT=0,fin=false;
- const bubble=(t,cls,ms)=>{clearTimeout(sayT);sayE.className='say '+(cls||'');$('p',sayE).innerHTML=t;if(ms)sayT=setTimeout(()=>{if(my===token){sayE.className='say';$('p',sayE).innerHTML=say0}},ms)};
+ <main class="stage"><div class="say">${robo()}<p>${p.s}</p><button class="hoer" data-les aria-label="Les oppgaven høyt">${I.spk}</button></div>${p.x?`<details class="ex" ${ii===0&&!isDone&&!p.xc?'open':''}><summary>SLIK</summary><div class="in">${/^</.test(p.x)?p.x:`<span>${p.x}</span>`}</div></details>`:''}<div class="task"></div></main><footer class="pad"></footer></section>`;
+ const root=$('.play'),sayE=$('.say'),say0=p.s;let trang='',miss=0,sayT=0,fin=false;
+ const bubble=(t,cls,ms)=>{clearTimeout(sayT);sayE.className=`say ${cls||''} ${trang}`;$('p',sayE).innerHTML=t;if(ms)sayT=setTimeout(()=>{if(my===token){sayE.className='say '+trang;$('p',sayE).innerHTML=say0}},ms)};
  const key=`${kid().id}/${b.id}/${pi}/${ii}`;
  const c={it,el:$('.task'),pad:$('.pad'),root,st:q.v[ii],isDone,key,bubble,
   save:v=>{q.v[ii]=v;save()},
@@ -99,12 +111,12 @@ function play(b,pi,ii){reset();const p=b.pages[pi],q=pp(b,pi),my=token;document.
  if(isDone&&!['draw','trace','col'].includes(it.k)){const r=el('<button class="btn alt sm">EN GANG TIL</button>');sayE.append(r);r.onclick=()=>{delete q.d[ii];delete q.v[ii];save();play(b,pi,ii)}}
  T[it.k](c);
  if(!c.pad.childNodes.length&&!c.pad.textContent)root.classList.add('nopad');
- {const g=$('.stage'),x=$('.ex');if(x&&x.open&&g.scrollHeight>g.clientHeight+4)x.open=false}
- const read=()=>speak(it.say||(it.k==='draw'||it.k==='trace')&&it.h&&!/<svg/.test(it.h)&&!b.les&&it.h||say0);
+ {const g=$('.stage'),x=$('.ex'),tr=()=>g.scrollHeight>g.clientHeight+4;if(tr()&&x&&x.open)x.open=false;if(tr())sayE.classList.add(trang='trang')}
+ const read=()=>speak(it.say||(it.k==='draw'||it.k==='trace')&&it.h&&!/<svg/.test(it.h)&&!b.les&&it.h||say0,1);
  if((S.set.les||b.les)&&!isDone&&(ii===0||it.say))setTimeout(()=>my===token&&read(),b.les&&ii?250:60);
  app.onclick=null;
- on(root,'click',e=>{const t=e.target.closest('button,.ob.tap,.hit');if(!t)return;
-  if('back'in t.dataset)goTo('#/'+b.id);else if('les'in t.dataset)read();else if('kladd'in t.dataset)kladd(t);else if(t.dataset.say)speak(t.dataset.say);
+ on(root,'click',e=>{const t=e.target.closest('button,.ob.tap,.hit,.say p,.say .robo');if(!t)return;
+  if('back'in t.dataset)goTo('#/'+b.id);else if('les'in t.dataset||t.matches('.say p,.say .robo'))document.body.classList.contains('leser')?hush():read();else if('kladd'in t.dataset)kladd(t);else if(t.dataset.say)speak(t.dataset.say);
   else if(t.matches('.dots-n button'))play(b,pi,+t.dataset.i);else if(t.matches('.ob.tap')){t.classList.toggle('x');snd('tap')}
   else if(t.matches('.hit')){const s=t.ownerSVGElement;$('.arcs',s).innerHTML=window.ARCS(+s.dataset.start,+t.dataset.n);snd('tap')}})}
 function feast(b,pi){const p=b.pages[pi],last=pi===b.pages.length-1,all=stars(b)===b.pages.length;snd('fest');confetti();
@@ -287,7 +299,7 @@ function adult(){if(!open)return goTo('#/');reset();document.title='For voksne';
  <section><h2>Barna</h2>${S.kids.map(k=>`<div class="kid ${k.c}"><i></i><input type="text" maxlength="14" value="${esc(k.n)}" data-n="${k.id}" aria-label="Navn"><button class="btn alt sm" data-slett="${k.id}">Slett</button></div>`).join('')}<button class="btn sm" data-ny>Legg til barn</button></section>
  <section><h2>Framdrift</h2><table><tr><th>Hefte</th>${S.kids.map(k=>`<th>${esc(k.n)}</th>`).join('')}</tr>${BOOKS.map(b=>`<tr><td>${b.n}</td>${S.kids.map(k=>`<td>${stars(b,k)} / ${b.pages.length}</td>`).join('')}</tr>`).join('')}</table></section>
  <section><h2>Innstillinger</h2><label class="sw">Lyder ved riktig og feil svar<input type="checkbox" data-set="lyd" ${S.set.lyd?'checked':''}></label><label class="sw">Les oppgaven høyt automatisk<input type="checkbox" data-set="les" ${S.set.les?'checked':''}></label></section>
- <section><h2>Slik bruker dere appen</h2><ul><li>Korte økter på 10–15 minutter holder lærelysten oppe. La gjerne barnet velge side selv.</li><li>Det er ingen tidtaking. Feil svar gir bare «prøv igjen», og etter to forsøk kan barnet be Robo om hjelp.</li><li>I «Mini for de minste» (4–5 år) leser Robo oppgaven høyt av seg selv. Sitt gjerne sammen med barnet.</li><li>Høyttaleren øverst leser oppgaven høyt. Trykk på et bilde med høyttaler for å høre ordet.</li><li>Blyanten øverst i matteheftene er en kladd til å tegne og regne på.</li><li>Ros innsatsen og strategien, ikke evnen: «så lurt at du prøvde en annen måte».</li><li>Svar, navn og tegninger lagres bare på denne enheten. iPad og iPhone deler ikke framdrift.</li></ul></section>
+ <section><h2>Slik bruker dere appen</h2><ul><li>Korte økter på 10–15 minutter holder lærelysten oppe. La gjerne barnet velge side selv.</li><li>Det er ingen tidtaking. Feil svar gir bare «prøv igjen», og etter to forsøk kan barnet be Robo om hjelp.</li><li>I «Mini for de minste» (4–5 år) leser Robo oppgaven høyt av seg selv. Sitt gjerne sammen med barnet.</li><li>Den gule knappen midt på siden leser oppgaven høyt. Trykk en gang til for å stoppe. Trykk på et bilde med høyttaler for å høre ordet.</li><li>Blyanten øverst i matteheftene er en kladd til å tegne og regne på.</li><li>Ros innsatsen og strategien, ikke evnen: «så lurt at du prøvde en annen måte».</li><li>Svar, navn og tegninger lagres bare på denne enheten. iPad og iPhone deler ikke framdrift.</li></ul></section>
  <section><h2>Fasit</h2><select aria-label="Velg hefte">${BOOKS.filter(b=>b.ser!=='farge').map(b=>`<option value="${b.id}" ${b.id===fb?'selected':''}>${SERIES[b.ser][0]} – ${b.n}</option>`).join('')}</select><div class="fas">${(b=>b.pages.map((p,i)=>`<div class="p"><b>${i+1} · ${p.t}</b><br>${p.i.map(x=>(x.num?`<b>${x.num}:</b> `:'')+fas(x)).join(p.i[0].k==='sud'?' ':' · ')}</div>`).join(''))(BOOKS.find(b=>b.id===fb))}</div></section></div></div>`};dr();
  app.onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.go){open=false;goTo(t.dataset.go)}else if('ny'in t.dataset){S.kids.push({id:'k'+Date.now().toString(36),n:'BARN '+(S.kids.length+1),c:COLORS[S.kids.length%6]});save();dr()}else if(t.dataset.slett){const k=S.kids.find(x=>x.id===t.dataset.slett);if(t.dataset.sure){S.kids=S.kids.filter(x=>x!==k);delete S.prog[k.id];delete S.last[k.id];pdel(k.id+'/');if(S.cur===k.id)S.cur=S.kids[0]&&S.kids[0].id;save();dr()}else{t.dataset.sure=1;t.textContent='Slett alt til '+k.n+'?'}}};
  app.onchange=e=>{const t=e.target;if(t.dataset.n){const k=S.kids.find(x=>x.id===t.dataset.n);k.n=t.value.trim()||k.n;save()}else if(t.dataset.set){S.set[t.dataset.set]=t.checked;save()}else if(t.matches('select')){fb=t.value;const y=scrollY;dr();scrollTo(0,y)}};scrollTo(0,0)}
@@ -297,5 +309,5 @@ function route(){const [,a,b]=location.hash.split('/');app.onchange=null;if(!kid
 addEventListener('hashchange',route);document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
 window.__T={play,BOOKS,S,route};
 route();
-if('serviceWorker'in navigator&&/^https/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;const go=()=>{if(!location.hash.split('/')[1]&&!over.firstChild){removeEventListener('hashchange',go);location.reload()}};addEventListener('hashchange',go);go()});navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker'in navigator&&/^https/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;const go=()=>{if(!location.hash.split('/')[1]&&!over.firstChild){removeEventListener('hashchange',go);location.reload()}};addEventListener('hashchange',go);go()});navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>setTimeout(hentAlle,1500)).catch(()=>{})}
 })();

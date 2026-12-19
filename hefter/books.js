@@ -193,7 +193,7 @@ pg('LAG DITT EGET','TEGN','purple','NÅ BESTEMMER DU! TEGN TING OG TELL DEM SAMM
 const ph=n=>`<span class="mini2">${pic(n)}</span>`;
 const bm=[
 pg('PAR SOM PASSER','SE','teal','TEGN STREK MELLOM BILDENE SOM ER LIKE.',[match(['sol','katt','fisk'].map(n=>pic(n)),['katt','fisk','sol'].map(n=>pic(n)),[2,0,1])]),
-pg('SPOR STREKEN','SPOR','sky','KJØR FINGEREN LANGS PRIKKENE. START PÅ DEN GRØNNE.',[['mus','ost','rett'],['fisk','baat','bolge'],['bil','tre','sikk']].map(([a,b,w])=>trace('',{path:w,h:ph(a)+'→'+ph(b),say:`Hjelp ${W[a].toLowerCase()} fram til ${W[b].toLowerCase()}. Kjør fingeren langs prikkene.`}))),
+pg('SPOR STREKEN','SPOR','sky','KJØR FINGEREN LANGS PRIKKENE. START PÅ DEN GRØNNE.',[['mus','ost','rett'],['fisk','baat','bolge'],['bil','tre','sikk']].map(([a,b,w])=>trace('',{path:w,h:ph(a)+'→'+ph(b),say:`Hjelp ${{mus:'musa',fisk:'fisken',bil:'bilen'}[a]} fram til ${{ost:'osten',baat:'båten',tre:'treet'}[b]}. Kjør fingeren langs prikkene.`}))),
 pg('HVA KOMMER ETTER?','SE','purple','HVA KOMMER ETTER? TRYKK PÅ DEN SOM MANGLER.',[['sirkel','bsirkel'],['gfirkant','trekant'],['lstjerne','hjerte']].map(([a,b],i)=>i%2?P(prow([a,b,a,b]),[pic(b),pic(a)],1):P(prow([a,b,a,b]),[pic(a),pic(b)],0))),
 pg('HVA PASSER IKKE?','SE','orange','TRYKK PÅ DET SOM IKKE PASSER.',[[['sol','sol','maane','sol'],2],[['fisk','fisk','fisk','baat'],3],[['eple','ball','eple','eple'],1]].map(([l,a])=>P('',l.map(n=>pic(n)),a,{big:1}))),
 pg('HVA RIMER?','LYTT','teal','HVILKE BILDER RIMER? TEGN STREK MELLOM DEM.',[match(['katt','mus','is'].map(wcard),['hus','gris','hatt'].map(wcard),[2,0,1])],'KATT OG HATT RIMER – DE SLUTTER LIKT.'),
