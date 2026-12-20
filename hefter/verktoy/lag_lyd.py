@@ -1,89 +1,122 @@
-"""Spiller inn alt Robo leser høyt: ett mp3-klipp per tekst i lyd/, og lista lyd.js.
-   pip install piper-tts sherpa-onnx ; ffmpeg
-   Stemme:       github.com/k2-fsa/sherpa-onnx/releases → tts-models/vits-piper-no_NO-talesyntese-medium.tar.bz2 (datasett fra Språkbanken, CC0)
-   Talegjenkjenner (kontroll): samme sted → asr-models/sherpa-onnx-whisper-turbo.tar.bz2
-   python3 verktoy/tekster.py <adresse> /tmp/alle.json && python3 verktoy/lag_lyd.py /tmp/alle.json <mappe med modellene> [--alt]
-   Uten --alt lages bare klipp som mangler. Øk V i sw.js etterpå."""
-import sys,json,re,os,hashlib,subprocess,glob
-import numpy as np, sherpa_onnx
-from piper import PiperVoice,SynthesisConfig
-H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,os.path.join(H,'verktoy'))
-from uttale import U
-TEMPO,PAUSE=1.6,.85      # 1.0 er stemmens egen fart (ca. 220 ord/min). 1.6 og god pause mellom setningene er rolig nok for barn.
-M=sys.argv[2]; V=PiperVoice.load(glob.glob(M+'/**/no_NO-talesyntese-medium.onnx',recursive=True)[0]); SR=V.config.sample_rate
-d=os.path.dirname(glob.glob(M+'/**/turbo-encoder.int8.onnx',recursive=True)[0])+'/turbo-'
-R=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=d+'encoder.int8.onnx',decoder=d+'decoder.int8.onnx',tokens=d+'tokens.txt',language='no',task='transcribe',num_threads=2)
+"""Spiller inn tekstene Robo leser høyt: ett mp3-klipp per tekst i lyd/, og lista lyd.js. Bare tekster som mangler klipp blir spilt inn.
+
+   pip install torch==2.9.1 voxcpm==2.0.3 sherpa-onnx soundfile   (eget miljø), ffmpeg
+   Talegjenkjenner: github.com/k2-fsa/sherpa-onnx/releases → asr-models/sherpa-onnx-whisper-turbo.tar.bz2
+   python3 verktoy/tekster.py <adresse> /tmp/alle.json
+   python3 verktoy/lag_lyd.py /tmp/alle.json <mappa til sherpa-onnx-whisper-turbo>
+   Øk V i sw.js etterpå.
+
+Stemmen er laget med VoxCPM2 (Apache 2.0) ut fra en beskrivelse, ikke et opptak av en ekte person. stemme/robo.flac er
+referansen: alle klipp lages fra den, så nye tekster får samme stemme og tempo. Trenger 8 GB minne og ca. 30 s per klipp uten GPU."""
+import sys,os,re,json,glob,time,hashlib,subprocess
+import numpy as np, soundfile as sf
+H=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ARB=os.environ.get('ARBEID','/tmp/robolyd'); REFLYD=ARB+'/ref.wav'
+REF='Hei! Nå skal vi gjøre en oppgave sammen. Se nøye på bildet, og tenk deg om. Du har god tid.'
+OPPTAK,PAUSE,MAKS=3,.62,4.75   # forsøk per tekst, sekunder mellom setninger, stavelser per sekund før et klipp gjøres roligere
 TALL='null én to tre fire fem seks sju åtte ni ti elleve tolv tretten fjorten femten seksten sytten atten nitten tjue'.split()
-U.update(bø='bˈœ',belyden='bˈeːˌlyːdən',ess='ˈɛsː',robo='rˈuːbʊ')
+
 def tale(t):
     """skjermtekst -> det Robo sier"""
-    t=re.sub(r'\(kl, st, br\)','',t); t=t.replace('(også på skrå!)','. også på skrå!').replace('bbb','bø, bø, bø').replace('b-lyden','belyden').replace('bokstaven s.','bokstaven ess.').replace('pluss- og','pluss, og')
-    t=re.sub(r'hvert tall 1–(\d)',lambda m:f'hvert tall fra én til {TALL[int(m[1])]},',t).replace('×',' ganger ').replace(' – ',', ').replace(': ',', ').replace('…','')
-    t=re.sub(r'\d+',lambda m:TALL[int(m[0])],t); return re.sub(r'\s+([,.!?])',r'\1',re.sub(r'\s+',' ',t)).replace(',,',',').strip()
-def fon(s):
-    p=''
-    for k in re.findall(r'[a-zæøåé]+|[,.!?]|\s+|.',s):
-        if k.isspace():p+=' '
-        elif k in ',.!?':p+=k
-        elif k.isalpha():p+=U.get(k) or ''.join(sum(V.phonemize(k),[])).strip()
-        else:raise SystemExit(f'ukjent tegn {k!r} i {s!r}')
-    return p if p[-1] in '.!?' else p+'.'
-def ren(a,foran=.07,bak=.16):
-    k=np.flatnonzero(np.abs(a)>.006); a=a[max(0,k[0]-int(SR*foran)):k[-1]+int(SR*bak)].copy(); n=int(SR*.012); a[:n]*=np.linspace(0,1,n); m=int(SR*.05); a[-m:]*=np.linspace(1,0,m); return a
-def syn(p,ls):
-    a=V.phoneme_ids_to_audio(V.phonemes_to_ids(list(p)),SynthesisConfig(length_scale=ls,noise_scale=.6,noise_w_scale=.65)); return np.asarray(a[0] if isinstance(a,tuple) else a,np.float32)
-def setning(t):
-    o=[]
-    for s in re.findall(r'[^.!?]+[.!?]*',t):
-        if s.strip():
-            if o:o.append(np.zeros(int(SR*(PAUSE-.23)),np.float32))
-            o.append(ren(syn(fon(s.strip()),TEMPO)))
-    return np.concatenate(o)
-def ord_(w,i):
-    """Enkeltord blir utydelige alene. De sies etter en innledning, som klippes bort ved pausen."""
-    if i%3==2:return ren(syn(fon(w),1.5))
-    a=syn('ˈɔrda ˌɛːr, '+fon(w),1.5); n=int(SR*.02); e=np.array([np.sqrt(np.mean(a[j:j+n]**2)) for j in range(0,len(a)-n,n)]); still=e<.012; best=(0,0);j=0
-    while j<len(still):
-        if still[j]:
-            k=j
-            while k<len(still) and still[k]:k+=1
-            if j>15 and k<len(still)-4 and k-j>=4 and not best[1]:best=(j,k)   # første pause etter innledningen, ikke lukkelyden inne i ordet
-            j=k
-        else:j+=1
-    return ren(a[max(0,best[1]-3)*n:]) if best[1]-best[0]>=4 else None
-INN=ren(syn('dˈeːta ˈɔrda ˌɛːr.',1.4))
-def hor(a):
-    z=np.zeros(SR//2,np.float32);s=R.create_stream();s.set_option('max_tokens_per_second','8');s.accept_waveform(SR,np.concatenate([z,a,z]));R.decode_stream(s);return s.result.text.strip()
-def rens(s):return [TALL[int(w)].replace('é','e') if w.isdigit() and int(w)<21 else w for w in re.sub(r'[^a-zæøå0-9 ]',' ',s.lower().replace('é','e').replace('epple','eple')).split()]
-def feil(a,b):
-    a,b=rens(a),rens(b);b=b[:len(a)+1];D=list(range(len(b)+1))
-    for i,x in enumerate(a,1):
-        p=D[:];D[0]=i
-        for j,y in enumerate(b,1):D[j]=min(p[j]+1,D[j-1]+1,p[j-1]+(x!=y))
-    return D[-1]
-def niva(a):
-    v=a[np.abs(a)>.01]; return np.clip(a*min(.18/np.sqrt(np.mean(v**2)),.92/np.abs(a).max()),-1,1)
-def main():
-    T=json.load(open(sys.argv[1])); L=os.path.join(H,'lyd'); os.makedirs(L,exist_ok=True); lj=os.path.join(H,'lyd.js')
-    try:har=json.loads(open(lj).read().split('=',1)[1].rstrip(';\n'))
-    except Exception:har={}
-    if '--alt' in sys.argv:har={}
-    ut={};tid=n=0
-    for t in T:
-        if t in har and os.path.exists(f'{L}/{har[t]}.mp3'):ut[t]=har[t];continue
-        s=tale(t);ett=len(s.split())==1;best=None
-        for i in range(12 if ett else int(os.environ.get('FORSOK',4))):
-            a=ord_(s,i) if ett else setning(s)
-            if a is None:continue
-            h=hor(np.concatenate([INN,np.zeros(int(SR*.3),np.float32),a]) if ett else a); f=(0 if rens(h)[-1:]==rens(s) else 1) if ett else feil(s,h)
-            if best is None or f<best[0]:best=(f,a,h)
-            if f==0:break
-        f,a,h=best;w=f'/tmp/lydklipp.wav';a=niva(a);subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','1','-i','-','-c:a','libmp3lame','-b:a','48k','-map_metadata','-1','/tmp/lydklipp.mp3'],input=a.astype(np.float32).tobytes(),check=True)
-        b=open('/tmp/lydklipp.mp3','rb').read();navn=hashlib.sha1(b).hexdigest()[:10];open(f'{L}/{navn}.mp3','wb').write(b);ut[t]=navn;tid+=len(a)/SR;n+=len(s.split())
-        print(f'{f} {len(a)/SR:.2f}s | {s} | {h}',flush=True)
-        open(lj,'w').write('window.LYD='+json.dumps(ut,ensure_ascii=False,separators=(',',':'))+';\n')
-    open(lj,'w').write('window.LYD='+json.dumps(ut,ensure_ascii=False,separators=(',',':'))+';\n')
-    for x in os.listdir(L):
-        if x[:-4] not in set(ut.values()):os.remove(f'{L}/{x}')
-    print(f'{len(ut)} klipp, {tid:.0f} s nytt, {n/max(tid,1)*60:.0f} ord/min, {sum(os.path.getsize(f"{L}/{x}") for x in os.listdir(L))/1e6:.1f} MB')
-main()
+    t=re.sub(r'\(kl, st, br\)','',t).replace(' (også på skrå!).','. også på skrå!').replace('si bbb.','si lyden bø, bø, bø.').replace('bokstaven s.','bokstaven S.').replace('pluss- og to minusstykker','plusstykker, og to minusstykker').replace('nytt: ','nytt! ')
+    t=re.sub(r'hvert tall 1–(\d)',lambda m:f'hvert tall fra én til {TALL[int(m[1])]},',t).replace('×',' ganger ').replace(' – ',', ').replace(': ',', ')
+    t=re.sub(r'\d+',lambda m:TALL[int(m[0])],t); t=re.sub(r'\s+([,.!?…])',r'\1',re.sub(r'\s+',' ',t)).replace(',,',',').strip()
+    t=re.sub(r'(^|[.!?]\s+)([a-zæøåé])',lambda m:m[1]+m[2].upper(),t).replace('robo','Robo')
+    return t if t[-1] in '.!?…' else t+'.'
+
+# ---------- 1: opptak ----------
+def modell():
+    """Laster VoxCPM2 på 8 GB: vektene går rett fra fila inn i modellen, uten mellomlagring i dobbel størrelse."""
+    import torch; from safetensors import safe_open; import voxcpm.model.voxcpm2 as m2; from voxcpm import VoxCPM
+    def last(cls,path,optimize=True,training=False,device=None,lora_config=None):
+        cfg=m2.VoxCPMConfig.model_validate_json(open(path+'/config.json',encoding='utf-8').read()); cfg.max_length=2048
+        vae=m2.AudioVAEV2(config=cfg.audio_vae_config); ck=torch.load(path+'/audiovae.pth',map_location='cpu',weights_only=True); vae.load_state_dict(ck.get('state_dict',ck)); del ck
+        L,E=torch.nn.Linear.reset_parameters,torch.nn.Embedding.reset_parameters; torch.nn.Linear.reset_parameters=torch.nn.Embedding.reset_parameters=lambda s:None
+        try:M=cls(cfg,m2.LlamaTokenizerFast.from_pretrained(path),vae,lora_config,device=device)
+        finally:torch.nn.Linear.reset_parameters,torch.nn.Embedding.reset_parameters=L,E
+        with safe_open(path+'/model.safetensors','pt') as f:
+            for k in f.keys():
+                m=M;*vei,siste=k.split('.')
+                for x in vei:m=getattr(m,x)
+                t=f.get_tensor(k).clone();g=getattr(m,siste);assert g.shape==t.shape,k;setattr(m,siste,torch.nn.Parameter(t,requires_grad=False) if isinstance(g,torch.nn.Parameter) else t)
+        for x,y in M.named_children():
+            if x!='audio_vae':y.to(m2.get_dtype(cfg.dtype))
+        return M.eval()
+    m2.VoxCPM2Model.from_local=classmethod(last)
+    m2.VoxCPM2Model._encode_wav=lambda self,w,padding_mode='right',trim_silence_vad=False:torch.load(w+'.pt',weights_only=True)[padding_mode]
+    return VoxCPM.from_pretrained('openbmb/VoxCPM2',load_denoiser=False,optimize=False,device='cpu')
+def kod():
+    """Koder referansen i et eget steg, så modellen og koderen ikke trenger minne samtidig."""
+    import torch,types; import voxcpm.model.voxcpm2 as m2; from huggingface_hub import snapshot_download
+    p=snapshot_download('openbmb/VoxCPM2');cfg=m2.VoxCPMConfig.model_validate_json(open(p+'/config.json').read());v=m2.AudioVAEV2(config=cfg.audio_vae_config);ck=torch.load(p+'/audiovae.pth',map_location='cpu',weights_only=True);v.load_state_dict(ck.get('state_dict',ck));v.eval()
+    g=types.SimpleNamespace(audio_vae=v,_encode_sample_rate=v.sample_rate,patch_size=cfg.patch_size,chunk_size=v.chunk_size,device='cpu')
+    with torch.inference_mode():torch.save({m:m2.VoxCPM2Model._encode_wav(g,REFLYD,padding_mode=m) for m in('left','right')},REFLYD+'.pt')
+def les():
+    import torch,gc,ctypes; M=modell()
+    for t,k,f in json.load(open(ARB+'/ko.json')):
+        if os.path.exists(f):continue
+        torch.manual_seed(600+k*37);a=np.asarray(M.generate(text=tale(t),prompt_wav_path=REFLYD,prompt_text=REF,reference_wav_path=REFLYD,cfg_value=2.0,inference_timesteps=10),np.float32);sf.write(f+'.tmp.wav',a,48000);os.rename(f+'.tmp.wav',f);print('  tatt opp',k,tale(t),flush=True)
+        gc.collect();ctypes.CDLL('libc.so.6').malloc_trim(0)   # ellers går minnet tomt etter noen lange klipp
+
+# ---------- 2: klipping og valg ----------
+def setn(s):return len(re.findall(r'[.!?…]+',s))
+def stav(s):return len(re.findall(r'ei|øy|au|[aeiouyæøåé]',s.lower()))
+def fart(s,a,sr):return stav(s)/max(.2,len(a)/sr-.19-PAUSE*(setn(s)-1))
+def klipp(a,sr,s):
+    """Fjerner stillhet foran og bak, gir lik pause mellom setningene og jevner lydstyrken."""
+    a=a-np.mean(a);n=int(sr*.02);m=len(a)//n;e=np.sqrt(np.mean(a[:m*n].reshape(m,n)**2,1));t=e>max(np.percentile(e,97)*.035,.0018);t[1:-1]&=t[:-2]|t[2:];k=np.flatnonzero(t)
+    if not len(k):return None
+    i0,i1=k[0],k[-1]+1;hull=[];j=i0
+    while j<i1:
+        if t[j]:j+=1;continue
+        q=j
+        while q<i1 and not t[q]:q+=1
+        hull.append((q-j,j,q));j=q
+    hull=sorted(sorted([x for x in hull if x[0]>=7],reverse=True)[:setn(s)-1],key=lambda x:x[1]);o=[];p=max(0,i0*n-int(.05*sr))
+    for l,x,y in hull:
+        mgl=int(PAUSE*sr)-l*n;c=(x+y)//2*n
+        if mgl>0:f=int(.01*sr);b=a[p:c].copy();b[-f:]*=np.linspace(1,0,f);o+=[b,np.zeros(mgl,a.dtype),a[c:c+f]*np.linspace(0,1,f)];p=c+f
+        elif l*n>sr:o.append(a[p:x*n+int(.35*sr)]);p=y*n-int(.35*sr)
+    o.append(a[p:i1*n+int(.14*sr)]);r=np.concatenate(o).astype(np.float32);f=int(.012*sr);r[:f]*=np.linspace(0,1,f);f=int(.06*sr);r[-f:]*=np.linspace(1,0,f)
+    v=r[np.abs(r)>.01];return (r*min(.17/np.sqrt(np.mean(v**2)),.93/np.abs(r).max())).astype(np.float32)
+def ff(a,sr,*ut):return subprocess.run(['ffmpeg','-loglevel','error','-f','f32le','-ar',str(sr),'-ac','1','-i','-',*ut,'-'],input=a.tobytes(),capture_output=True,check=True).stdout
+def velg(ny):
+    import sherpa_onnx
+    d=glob.glob(sys.argv[2]+'/**/turbo-encoder.int8.onnx',recursive=True)[0].replace('encoder.int8.onnx','')
+    R=sherpa_onnx.OfflineRecognizer.from_whisper(encoder=d+'encoder.int8.onnx',decoder=d+'decoder.int8.onnx',tokens=d+'tokens.txt',language='no',task='transcribe',num_threads=2)
+    def hor(a,sr):z=np.zeros(sr//2,np.float32);s=R.create_stream();s.set_option('max_tokens_per_second','8');s.accept_waveform(sr,np.concatenate([z,a,z]));R.decode_stream(s);return s.result.text.strip()
+    def ord_(s):return [TALL[int(w)].replace('é','e') if w.isdigit() and int(w)<21 else {'epple':'eple','syv':'sju'}.get(w,w) for w in re.sub(r'[^a-zæøå0-9 ]',' ',s.lower().replace('é','e')).split()]
+    def feil(a,b):
+        b=b[:len(a)+2];D=list(range(len(b)+1))
+        for i,x in enumerate(a,1):
+            p=D[:];D[0]=i
+            for j,y in enumerate(b,1):D[j]=min(p[j]+1,D[j-1]+1,p[j-1]+(x!=y))
+        return D[-1]
+    ref,rsr=sf.read(REFLYD,dtype='float32');inn=ref[:int(.95*rsr)]   # «Hei!» foran enkeltord, ellers gjetter gjenkjenneren
+    ut={}
+    for t in ny:
+        s=tale(t);best=None
+        for f in sorted(glob.glob(f'{ARB}/{hashlib.sha1(t.encode()).hexdigest()[:8]}_*.wav')):
+            a,sr=sf.read(f,dtype='float32');r=klipp(a,sr,s)
+            if r is None:continue
+            ett=len(s.split())==1;h=hor(np.concatenate([inn,r]) if ett else r,sr);x=ord_(h);x=x[1:] if ett and x[:1]==['hei'] else x;v=(feil(ord_(s),x),abs(np.log(fart(s,r,sr)/4.5)))
+            if best is None or v<best[0]:best=(v,r,h,sr)
+        v,r,h,sr=best
+        if len(s.split())>3 and fart(s,r,sr)>MAKS:r=klipp(np.frombuffer(ff(r,sr,'-af',f'rubberband=tempo={max(.86,4.65/fart(s,r,sr)):.3f}:pitchq=quality:transients=smooth','-f','f32le'),np.float32).copy(),sr,s)
+        b=ff(r,sr,'-c:a','libmp3lame','-b:a','64k','-map_metadata','-1','-f','mp3');n=hashlib.sha1(b).hexdigest()[:10];open(f'{H}/lyd/{n}.mp3','wb').write(b);ut[t]=n;print(f'{"SJEKK" if v[0] else "ok   "} {len(r)/sr:.1f}s | {s} | hørt: {h}',flush=True)
+    return ut
+
+if __name__=='__main__':
+    os.makedirs(ARB,exist_ok=True)
+    if sys.argv[1]=='kod':kod()
+    elif sys.argv[1]=='les':les()
+    else:
+        T=json.load(open(sys.argv[1]));lj=H+'/lyd.js';har=json.loads(open(lj,encoding='utf-8').read().split('=',1)[1].rstrip(';\n'));ny=[t for t in T if t not in har or not os.path.exists(f'{H}/lyd/{har[t]}.mp3')];print(len(ny),'tekster å spille inn')
+        if ny:
+            json.dump([[t,k,f'{ARB}/{hashlib.sha1(t.encode()).hexdigest()[:8]}_{k}.wav'] for t in ny for k in range(OPPTAK)],open(ARB+'/ko.json','w'))
+            if not os.path.exists(REFLYD+'.pt'):subprocess.run(['ffmpeg','-y','-loglevel','error','-i',H+'/verktoy/stemme/robo.flac',REFLYD],check=True);subprocess.run([sys.executable,__file__,'kod'],check=True)
+            subprocess.run([sys.executable,__file__,'les'],check=True,env=dict(os.environ,MALLOC_ARENA_MAX='1',MALLOC_MMAP_THRESHOLD_='1000000',ONEDNN_PRIMITIVE_CACHE_CAPACITY='128'))
+            har.update(velg(ny))
+        ut={t:har[t] for t in T};open(lj,'w',encoding='utf-8').write('window.LYD='+json.dumps(ut,ensure_ascii=False,separators=(',',':'))+';\n')
+        for x in os.listdir(H+'/lyd'):
+            if x[:-4] not in ut.values():os.remove(f'{H}/lyd/{x}')
+        print(len(ut),'klipp i lyd/')

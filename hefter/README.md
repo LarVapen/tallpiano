@@ -23,5 +23,5 @@ Skriftene Lilita One, Andika og Baloo 2 er lisensiert under SIL Open Font Licens
 ## Opplesning
 
 Robo leser fra ferdig innspilte klipp: `lyd.js` kobler tekst til fil i `lyd/`. Stemmen i enheten brukes bare hvis et klipp mangler.
-Når en tekst er ny eller endret: kjør `verktoy/tekster.py` (finner tekster uten klipp) og `verktoy/lag_lyd.py` (spiller inn det som mangler). Uttale rettes i `verktoy/uttale.py`, fart og pauser øverst i `lag_lyd.py`.
-Stemmen er Piper `no_NO-talesyntese-medium`, laget av et datasett fra Språkbanken (CC0).
+Når en tekst er ny eller endret: kjør `verktoy/tekster.py` (finner tekster uten klipp) og `verktoy/lag_lyd.py` (spiller inn det som mangler, hører gjennom og velger beste forsøk). Fart og pauser står øverst i `lag_lyd.py`.
+Stemmen er laget med VoxCPM2 (Apache 2.0) ut fra en beskrivelse, ikke et opptak av en ekte person. `verktoy/stemme/robo.flac` er referansen som gjør at nye klipp får samme stemme.
